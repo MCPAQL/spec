@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -18,6 +18,8 @@ This document specifies an optional security model for MCP-AQL adapters, providi
 4. [Confirmation System](#4-confirmation-system)
 5. [Audit Logging](#5-audit-logging)
 6. [Implementation Requirements](#6-implementation-requirements)
+7. [Autonomy Evaluator Integration](#7-autonomy-evaluator-integration)
+8. [Local High-Privilege MCP Servers](#8-local-high-privilege-mcp-servers)
 
 ---
 
@@ -76,7 +78,7 @@ The Gatekeeper can operate as a standalone security layer for individual operati
                          ▼
 ┌────────────────────────────────────────────────────────┐
 │  Layer 4: Confirmation                                 │
-│  - Destructive operation acknowledgment                │
+│  - Explicit approval when required by policy           │
 └────────────────────────┬───────────────────────────────┘
                          ▼
 ┌────────────────────────────────────────────────────────┐
@@ -132,7 +134,7 @@ type Permission = 'allow' | 'deny' | 'confirm';
 
 ### 2.5 Layer 4: Confirmation
 
-Final gate for destructive operations.
+Final gate for operations that require explicit approval under the applicable policy.
 
 ---
 
@@ -279,6 +281,65 @@ When the Gatekeeper returns `CONFIRMATION_REQUIRED` during an execution safety l
 
 ---
 
+## 8. Local High-Privilege MCP Servers
+
+This section applies when an adapter uses Gatekeeper to wrap a local, high-privilege MCP server. Reverse-engineering, instrumentation, and device-control servers such as REA can launch a target process, run scripts in it, or control an attached device.
+
+### 8.1 Classify Operations by Effect
+
+Adapters MUST use upstream effect flags for process launch, network access, filesystem mutation, and device or UI control when classifying operations. They MUST NOT infer safety from the verb in a tool name or from [MCP tool annotations](../mcp-integration.md#23-mcp-tool-annotations) such as `destructiveHint` alone. For example, a `get_trace` tool that launches the target belongs on EXECUTE.
+
+In REA 6.5.0, only 31 of 207 tools set `destructiveHint` to `true`, while 82 launch processes and 58 access the network (#277).
+
+Adapters SHOULD deny operations with missing or ambiguous effect flags until the deployment verifies their effects. When parameters affect classification, the adapter MUST evaluate the resolved values before dispatch.
+
+### 8.2 Endpoint Permissions
+
+Adapters MUST apply the following permissions by semantic category, including in single mode and alternate endpoint families. A [more restrictive policy](#32-permission-resolution) takes precedence.
+
+| Semantic Category | Default Permission | Example |
+|-------------------|--------------------|---------|
+| READ without device or network access | `allow` | Inspect a saved trace |
+| READ with device or network access | `confirm` | Query an attached device or fetch remote symbols |
+| CREATE, UPDATE, DELETE | `confirm` | Create, overwrite, or remove a file |
+| EXECUTE | `deny` until explicitly enabled, then `confirm` per invocation | Launch a target or drive its UI |
+
+Enabling EXECUTE permits the adapter to request confirmation. The adapter MUST NOT reuse [session-scoped confirmation](#43-session-scoped-confirmations) or [batch approval](../operations.md#75-confirmation-gated-batch-operations) to authorize an EXECUTE invocation.
+
+### 8.3 Preventing Shell Bypass
+
+An adapter gates only calls through its own MCP interface. Even when the adapter launches the upstream with [`shell: false`](../adapter/element-type.md#56-stdio), an agent with a separate shell tool can invoke the upstream CLI directly.
+
+The host MUST deny those invocations in the same Gatekeeper policy. It MUST also deny attempts by the agent to register the raw server, including direct edits to MCP client configuration files such as `.mcp.json` through shell or file tools.
+
+These illustrative deny patterns use REA's package and executable names. Adjust them for the upstream and the host's pattern syntax.
+
+```text
+npx * rea-agents*
+npx rea-agents*
+bunx rea-agents*
+pnpm dlx rea-agents*
+rea *
+node */rea-agents/scripts/rea.mjs*
+claude mcp add * rea*
+```
+
+The host MUST check the actual executable, arguments, and configuration writes before allowing them. Matching an agent's [`nextActionHint`](#72-policy-evaluation-for-nextactionhint) alone cannot prevent a bypass. If the host cannot restrict shell access reliably, it SHOULD disable the shell tool for that agent.
+
+### 8.4 Installation and Isolation
+
+- Deployments MUST pin the upstream to an exact version or full commit ID at registration. They MUST NOT use `@latest`, version ranges, or floating tags.
+- Operators SHOULD omit upstream skill files and agent instructions during installation. Before enabling any such files, operators MUST review them and remove directions to invoke the raw CLI, such as `npx <pkg>@latest`.
+- Deployments SHOULD run the upstream in a disposable VM or container. Grant access only to the files, devices, and network destinations required for the task. The [local transport requirements](../plugin-contracts.md#43-local-transports) still apply.
+
+### 8.5 Untrusted Target Output
+
+Adapters and hosts MUST treat all target-derived output as untrusted data. Strings in a trace, file paths, and UI text can carry prompt injection. An instruction embedded in a trace MUST NOT trigger or authorize another tool call.
+
+When chaining calls, validate the next operation's [parameters](../operations.md#54-parameter-validation) and apply its policy independently. Result references MUST NOT populate EXECUTE parameters, even if confirmation follows. Show the fully resolved parameters to the user before confirmation. See the proposed chaining safety rules in #276 and the [channel separation requirements](../versions/v1.0.0-draft.md#884-channel-separation-requirements) for out-of-band verification.
+
+---
+
 ## References
 
 - [MCP-AQL Specification](../versions/v1.0.0-draft.md)
@@ -287,3 +348,5 @@ When the Gatekeeper returns `CONFIRMATION_REQUIRED` during an execution safety l
 - [Execution Safety Loop Specification](./execution-safety-loop.md)
 - [Danger Levels Specification](../adapter/danger-levels.md)
 - [Operations Guide](../operations.md)
+- [#276 — Result-reference chaining and safety rules](https://github.com/MCPAQL/spec/issues/276)
+- [#277 — Gating adapters over local high-privilege servers](https://github.com/MCPAQL/spec/issues/277)
