@@ -6,7 +6,7 @@
 
 ## Abstract
 
-This document specifies how MCP-AQL adapters integrate with the Model Context Protocol (MCP). It defines tool registration requirements, input schema composition, error mapping between protocols, progress notification handling, and multi-adapter deployment patterns.
+This document specifies how MCP-AQL adapters integrate with the Model Context Protocol (MCP). It defines tool registration requirements, input schema composition, error mapping between protocols, progress and tool list notifications, and multi-adapter deployment patterns.
 
 ---
 
@@ -16,7 +16,7 @@ This document specifies how MCP-AQL adapters integrate with the Model Context Pr
 2. [Tool Registration](#2-tool-registration)
 3. [Input Schema Composition](#3-input-schema-composition)
 4. [Error Mapping](#4-error-mapping)
-5. [Progress Notifications](#5-progress-notifications)
+5. [Notifications](#5-notifications)
 6. [Multi-Adapter Deployment](#6-multi-adapter-deployment)
 7. [Conformance Requirements](#7-conformance-requirements)
 
@@ -43,6 +43,7 @@ This specification covers:
 - Input schema composition rules
 - Error code mapping between MCP-AQL and MCP
 - Progress notification integration for EXECUTE operations
+- [Tool list changes](#57-tool-list-changes) on wrapped MCP servers
 - Multi-adapter deployment patterns
 
 ### 1.4 Relationship to MCP
@@ -56,6 +57,8 @@ MCP-AQL adapters are MCP servers that expose operations through semantic endpoin
 ### 2.1 Tool Description Requirements
 
 MCP-AQL adapters MUST include the `introspect` operation in their tool descriptions. This solves the bootstrap problem by ensuring agents know how to discover available operations.
+
+For dynamic operation sets, adapters SHOULD replace the operation lists and changing examples in the templates below with stable discovery guidance such as “Use `introspect` with `query: "operations"` to list current operations.” Updating the description changes the MCP tool definition even if the input schema stays the same.
 
 #### 2.1.1 Semantic Endpoint Mode Tool Descriptions
 
@@ -396,7 +399,9 @@ Adapters MAY use dynamic `enum` generation for the `operation` property to provi
 }
 ```
 
-> **Note:** Dynamic enumeration increases tool registration token cost. Implementations SHOULD consider the trade-off between discoverability and token efficiency. For large operation sets, prefer introspection over enumeration.
+Enumeration increases registration cost. Every addition, removal, or rename in the enumerated set also changes the endpoint's `inputSchema`, triggering a [tool list notification](#57-tool-list-changes) and invalidating the prompt cache from the changed definition onward. This applies equally to the per-family schemas in [Section 3.4](#34-semantic-endpoint-mode-schema-composition).
+
+For dynamic upstream tool lists, adapters SHOULD keep `operation` a string as in [Section 3.1](#31-standard-input-schema) and expose operation names through introspection alone. Validate names against the current registry at dispatch.
 
 ### 3.4 Semantic Endpoint Mode Schema Composition
 
@@ -447,7 +452,8 @@ MCP-AQL errors are returned as `CallToolResult` content, not as MCP JSON-RPC err
 
 **Recoverable errors** (`isError: false`):
 - `NOT_FOUND_RESOURCE` - Resource doesn't exist; agent can try different resource
-- `NOT_FOUND_OPERATION` - Operation doesn't exist; agent can use introspect
+- `NOT_FOUND_OPERATION` - Unknown name. Discover valid names through introspection.
+- `NOT_FOUND_OPERATION_REMOVED` - Previously available operation. Refresh the cached catalog before choosing another operation.
 - `VALIDATION_MISSING_PARAM` - Missing parameter; agent can add parameter
 - `VALIDATION_INVALID_TYPE` - Wrong type; agent can fix type
 - `VALIDATION_AMBIGUOUS_REQUEST` - Choose a single call or a batch
@@ -482,6 +488,7 @@ function toCallToolResult(response: OperationResult): CallToolResult {
   const recoverableErrors = [
     "NOT_FOUND_RESOURCE",
     "NOT_FOUND_OPERATION",
+    "NOT_FOUND_OPERATION_REMOVED",
     "VALIDATION_MISSING_PARAM",
     "VALIDATION_INVALID_TYPE",
     "VALIDATION_INVALID_VALUE",
@@ -536,7 +543,7 @@ See [Structured Error Codes Specification](./error-codes.md) for the complete er
 
 ---
 
-## 5. Progress Notifications
+## 5. Notifications
 
 ### 5.1 MCP Progress Protocol
 
@@ -623,6 +630,31 @@ READ, CREATE, UPDATE, and DELETE operations MAY emit progress notifications for 
 Use the request's `progressToken` for the [entire batch](./operations.md#76-batch-progress). For N operations, adapters SHOULD keep `total` fixed at N. The [MCP progress specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/progress) requires each notification for that token to increase `progress` strictly. Forwarding per-operation percentages that reset at the next operation violates this rule.
 
 For finer updates, add the fraction of the current operation completed to the count of completed operations. For example, halfway through the second operation, report `progress: 1.5`. Suppress any update that would repeat or decrease the last value.
+
+### 5.7 Tool List Changes
+
+An adapter acts as a client of the wrapped server and as a server to its own clients. Each connection has its own [MCP tools capability](https://modelcontextprotocol.io/specification/2025-11-25/server/tools). The [dynamic operation set rules](./versions/v1.0.0-draft.md#74-dynamic-operation-sets) apply across the two connections.
+
+#### 5.7.1 Upstream Refresh
+
+When a wrapped server advertises `capabilities.tools.listChanged: true` and sends `notifications/tools/list_changed`, the adapter MUST re-fetch `tools/list` from the first page through the last. The notification carries no tool definitions. The adapter MUST rebuild the operation registry and introspection catalog and publish them atomically with the [operation set version](./introspection.md#412-operation-set-version), if provided.
+
+Keep serving the last complete snapshot if a page or rebuild fails. If another notification arrives during the refresh, schedule a fresh pass so an earlier response cannot overwrite a later update. Hosts that generate adapters can [reuse a cached adapter](./adapter/generator.md#54-caching-generated-adapters) keyed by the canonical hash of the complete upstream tool list.
+
+An in-flight call keeps the binding it resolved before the swap. Return its actual result, including any upstream failure, without replaying the call. A later invocation of a removed operation MUST return [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed) without dispatch. Track removed names per caller until they reappear or the session ends. Check for removal before reporting an unknown name or an `enum` mismatch on calls that reach the adapter.
+
+#### 5.7.2 Client Notifications and Prompt Caching
+
+Adapters SHOULD NOT forward upstream `notifications/tools/list_changed` when their own tool definitions are unchanged. An adapter whose definitions can change MUST advertise its own `capabilities.tools.listChanged: true`. It MUST emit `notifications/tools/list_changed` to the client if and only if its exposed MCP tool definitions change. Publish the new definitions through `tools/list` before sending the notification.
+
+| Change | Client notification |
+|--------|---------------------|
+| Add `list_issues` behind the existing `mcp_aql_read` tool with discovery through `introspect` alone | No |
+| Change a parameter documented only by introspection | No |
+| Add `list_issues` to the tool's [`operation` enum](#33-dynamic-operation-enumeration) or description | Yes |
+| Add, remove, or rename an endpoint, or change its schemas or annotations | Yes |
+
+When a host places discrete MCP tools at the start of a prompt, changing one definition can force the model to process the entire following context again. With fixed CRUDE endpoints, the host can keep the tool definitions and their order byte-for-byte identical. The updated catalog arrives in an introspection result later in the conversation, preserving eligibility for a full cache hit on the unchanged prompt prefix.
 
 ---
 
@@ -730,6 +762,8 @@ Conforming implementations MUST:
 3. Return domain errors as `CallToolResult` content, not JSON-RPC errors
 4. Map `success: false` responses to `CallToolResult` with appropriate `isError` flag
 5. Use unique tool names when multiple adapters are deployed
+6. Refresh [dynamic operation sets](#571-upstream-refresh) atomically and preserve in-flight calls
+7. Notify clients [if and only if the adapter's tool definitions change](#572-client-notifications-and-prompt-caching)
 
 ### 7.2 SHOULD Requirements
 
@@ -740,6 +774,7 @@ Conforming implementations SHOULD:
 3. Support the `MCP_AQL_TOOL_PREFIX` environment variable
 4. Emit progress notifications for long-running EXECUTE operations
 5. Map HTTP errors to MCP-AQL error codes consistently
+6. Use [introspection-only discovery](#33-dynamic-operation-enumeration) for dynamic operation names
 
 ### 7.3 MAY Requirements
 

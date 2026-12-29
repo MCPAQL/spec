@@ -529,12 +529,17 @@
 
     "ProtocolMetadata": {
       "type": "object",
-      "description": "Protocol version and capability information",
+      "description": "Protocol version, operation set version, and capability information",
       "properties": {
         "version": {
           "type": "string",
           "description": "MCP-AQL specification version (semver format)",
           "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.-]+)?$"
+        },
+        "operation_set_version": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "SHA-256 digest of the canonical operation and type catalog visible to the caller (MCP-AQL Section 7.5)"
         },
         "conformance": {
           "type": "string",
@@ -711,6 +716,7 @@
       "data": {
         "_protocol": {
           "version": "1.0.0-alpha.1",
+          "operation_set_version": "sha256:d43dec806d04bd9c56aaba8b090a81167e52f49022a42ef4d019248ae0788e18",
           "conformance": "level-1",
           "mode": "semantic",
           "capabilities": {

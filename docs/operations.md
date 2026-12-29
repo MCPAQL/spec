@@ -946,6 +946,7 @@ Adapters MUST categorize errors using structured error codes. The table below sh
 | Invalid Type | `VALIDATION_INVALID_TYPE` | "Parameter 'price' expected 'number', got 'string'" |
 | Resource Not Found | `NOT_FOUND_RESOURCE` | "Item 'item_999' not found" |
 | Unknown Operation | `NOT_FOUND_OPERATION` | "Unknown operation: 'create_widget'" |
+| Removed Operation | `NOT_FOUND_OPERATION_REMOVED` | "Operation 'list_issues' was removed. Use introspect to refresh the operation list." |
 | Permission Denied | `PERMISSION_DENIED` | "Permission denied: requires 'admin' scope" |
 | Rate Limited | `RATE_LIMIT_EXCEEDED` | "API rate limit exceeded" |
 | Internal Error | `INTERNAL_ERROR` | "Internal error: database connection failed" |
@@ -986,6 +987,7 @@ Adapters MUST use standardized error codes for programmatic handling. Common cod
 | `VALIDATION_MISSING_PARAM` | Required parameter not provided |
 | `VALIDATION_INVALID_TYPE` | Parameter type mismatch |
 | `NOT_FOUND_OPERATION` | Operation name not recognized |
+| [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed) | Previously available operation has left the caller's catalog |
 | `NOT_FOUND_RESOURCE` | Resource not found |
 | `PERMISSION_DENIED` | Operation not permitted |
 | `RATE_LIMIT_EXCEEDED` | Too many requests |
@@ -1057,12 +1059,13 @@ Every MCP-AQL adapter MUST implement the `introspect` operation as a READ-catego
 
 ### 9.4 Operations Response
 
-When `query` is "operations" without a `name`:
+When `query` is `"operations"` without a `name`, the response includes the operations list and [protocol metadata](./introspection.md#411-protocol-metadata). Clients can use the optional [operation set version](./introspection.md#412-operation-set-version) to detect a stale list.
 
 ```json
 {
   "success": true,
   "data": {
+    "_protocol": { "version": "1.0.0-alpha.1", "mode": "semantic" },
     "operations": [
       {
         "name": "create_item",

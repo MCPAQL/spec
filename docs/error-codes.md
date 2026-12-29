@@ -165,7 +165,7 @@ CATEGORY_SPECIFIC_CONDITION
 | Category | Description | HTTP Range |
 |----------|-------------|------------|
 | `VALIDATION_` | Input validation errors | 400, 422 |
-| `NOT_FOUND_` | Resource not found | 404 |
+| `NOT_FOUND_` | Operation or resource not found | 404 |
 | `PERMISSION_` | Authentication/authorization | 401, 403 |
 | `CONFLICT_` | Resource conflicts | 409 |
 | `RATE_LIMIT_` | Rate limiting | 429 |
@@ -192,7 +192,8 @@ CATEGORY_SPECIFIC_CONDITION
 | `VALIDATION_BATCH_NOT_ALLOWED` | Validation | The target endpoint does not accept batches |
 | `VALIDATION_BATCH_SIZE` | Validation | Batch is empty or exceeds the advertised operation limit |
 | `VALIDATION_AMBIGUOUS_REQUEST` | Validation | Request contains both `operation` and `operations` at the top level |
-| `NOT_FOUND_OPERATION` | Not Found | Requested operation does not exist |
+| `NOT_FOUND_OPERATION` | Not Found | Operation never available to this caller in this session |
+| `NOT_FOUND_OPERATION_REMOVED` | Not Found | Operation removed from the caller's catalog during this session |
 | `NOT_FOUND_RESOURCE` | Not Found | Target resource not found (HTTP 404) |
 | `PERMISSION_DENIED` | Permission | Access denied (HTTP 401/403) |
 | `INTERNAL_ERROR` | Internal | Server error or unexpected failure |
@@ -414,7 +415,7 @@ When multiple unknown parameters are detected, adapters SHOULD either:
 
 ### 4.8 NOT_FOUND_OPERATION
 
-**When used:** The requested operation does not exist in the adapter schema.
+**When used:** The adapter has never exposed the requested name to this caller in this session. For a previously available name, see [Section 4.13](#413-not_found_operation_removed).
 
 > **Design note:** This code uses the `NOT_FOUND_` category rather than `VALIDATION_` because the error signals a fundamentally different recovery strategy. A `VALIDATION_` error tells the client to fix its input and retry the same operation. A `NOT_FOUND_OPERATION` error tells the client that the operation itself does not exist and it should discover valid operations via introspection. This distinction is especially important for LLM clients, which use the error category to determine whether to adjust parameters or switch to a different operation entirely.
 
@@ -563,6 +564,23 @@ Adapters reject the following requests before executing any operation. They retu
 Clients can discover limits and excluded endpoints through [protocol metadata](./introspection.md#411-protocol-metadata). Earlier schema examples used `BATCH_VALIDATION_ERROR` for an empty batch. Clients MAY recognize that legacy spelling for this case. Adapters SHOULD emit `VALIDATION_BATCH_SIZE`.
 
 `VALIDATION_SINGLE_CALL_REQUIRED` signals a [pre-flight halt](./operations.md#752-batch-halting-recommended). The batch returns `success: true` and places the code in `halted_at.result.error.code` without a confirmation token. A typical message is “Operation 'delete_user' requires a standalone call.” The client sends that operation on its own, then [resumes with the remaining operations](./operations.md#753-continuation-after-confirmation) after it succeeds.
+
+### 4.13 NOT_FOUND_OPERATION_REMOVED
+
+When an operation previously available to the caller in this session is absent at lookup, the adapter MUST return `NOT_FOUND_OPERATION_REMOVED`. The client SHOULD refresh its [cached catalog](./introspection.md#73-caching-recommendations) before choosing another operation. In a batch, this is an individual failure in `results`.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND_OPERATION_REMOVED",
+    "message": "Operation 'list_issues' was removed. Use introspect to refresh the operation list.",
+    "details": { "operation": "list_issues" }
+  }
+}
+```
+
+See [MCP-AQL Specification Section 7.4](./versions/v1.0.0-draft.md#74-dynamic-operation-sets) for in-flight calls and the distinction between invocation and introspection.
 
 ---
 

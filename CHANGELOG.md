@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Handling for upstream `notifications/tools/list_changed`, including atomic catalog refreshes, in-flight calls, and `NOT_FOUND_OPERATION_REMOVED` (#283)
+  - Added optional `operation_set_version` metadata for introspection, prompt-cache guidance for fixed endpoints, and cache keys for generated adapters
 - Gatekeeper guidance for local high-privilege MCP servers, including effect-based permissions, shell bypass prevention, and isolation (#277)
 - Adapter targets for `stdio` and `native-applescript` with optional base URLs, explicit child environment allowlists, and a ban on returning child `stderr` in tool results (#278)
 - Batch validation codes, pre-flight halts for host approval, and continuation rules for standalone calls (#279)
