@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 > **Document Status:** This document is **informative support text** for the current MCP-AQL draft. The normative source of truth remains [Specification v1.0.0-draft](../versions/v1.0.0-draft.md) plus the published schemas in `spec/schemas/`.
 
@@ -26,13 +26,7 @@ This split is especially important when adapting third-party MCP servers whose t
 
 `raw_capture` contains source facts captured directly from the MCP server, without semantic rewriting.
 
-Current minimal required contents:
-
-- exact `tools/list` payload
-
-`raw_capture` SHOULD preserve source field names exactly as received.
-
-When an interrogator captures additional source response metadata such as pagination cursors, opaque `_meta` fields, or other transport-specific response facts, those MAY also be preserved in `raw_capture`.
+Store the original tool definitions from every `tools/list` page in `raw_capture.tools`. Preserve source field names and page order. For MCP 2026-07-28, each complete page carries `ttlMs` and `cacheScope`. When retaining response metadata, keep those fields with the corresponding page, cursor and opaque `_meta` in `raw_capture`. Do not copy them onto individual tools or into the normalized schema.
 
 The following capture context belongs in `source`, not `raw_capture`:
 
@@ -106,13 +100,9 @@ The schema builder is expected to:
 
 ## Current Scope Notes
 
-The current minimal schema reflects the first transport and auth milestone for the GitHub golden path:
+The bundle schema uses `source.transport: "streamable_http"` for Streamable HTTP captures. This is the only transport the minimal bundle currently represents. MCP itself also supports stdio. The transport label identifies neither an MCP revision nor a session. Record the revision used for capture in `source.capture_config_redacted`. The supported `source.auth.type` values remain `bearer` and `none`.
 
-- `source.transport` currently enumerates `streamable_http` only
-- `source.auth.type` currently enumerates `bearer` and `none` only
-- `source.server` is optional because not every interrogated MCP server exposes stable server identity metadata during initialization
-
-These constraints describe the current capture contract, not the full design space for future interrogators.
+MCP 2026-07-28 carries the protocol version and client capabilities in each request's `params._meta`. No `initialize` handshake or session ID is required. Populate the optional `source.server` from `server/discover` or reported server information in result metadata when available.
 
 ## Non-Goals
 
@@ -127,8 +117,10 @@ The discovery bundle does **not**:
 
 Interrogators SHOULD default to non-side-effecting capture:
 
-- call `tools/list`
-- capture initialization metadata
-- avoid tool execution unless the operator explicitly opts into safe probes
+- Use the [Streamable HTTP headers](../mcp-integration.md#15-streamable-http-routing) on each POST, including `MCP-Protocol-Version: 2026-07-28`.
+- Optionally send `Mcp-Method: server/discover` for server identity and capabilities.
+- Send `Mcp-Method: tools/list` to fetch the tool definitions. Omit `Mcp-Name` for both discovery methods.
+- Follow every `nextCursor` until the field is absent. Apply the [cache scope and freshness rules](../mcp-integration.md#16-result-caching) when reusing pages.
+- Avoid tool execution unless the operator explicitly opts into safe probes.
 
 If probes are used, probe results SHOULD be stored separately from pure `tools/list` facts and clearly labeled as observations rather than declarations.

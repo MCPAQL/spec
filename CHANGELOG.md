@@ -138,6 +138,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Aligned with MCP 2026-07-28 (#270). Added `ttlMs` and `cacheScope` for introspection and list reads, documented Streamable HTTP routing headers and upstream deprecations, and refreshed discovery and research guidance. Missing MCP resources now use `-32602`. MCP-AQL domain errors are unchanged.
 - Clarified preliminary public draft positioning and launch boundaries (PR #218)
   - Added explicit preliminary-draft status language to README and v1.0.0-draft status section
   - Removed hardcoded date from README conformance status note to avoid stale timestamp drift

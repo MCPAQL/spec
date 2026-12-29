@@ -686,6 +686,27 @@
         "data": {
           "$ref": "#/$defs/IntrospectionData",
           "description": "Introspection result data"
+        },
+        "_meta": {
+          "type": "object",
+          "description": "Response metadata. Optional cache hints apply to this introspection list or detail result.",
+          "properties": {
+            "ttlMs": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Freshness in milliseconds from receipt. Zero means immediately stale."
+            },
+            "cacheScope": {
+              "type": "string",
+              "enum": ["public", "private"],
+              "description": "Private entries may only be reused within the same authorization context."
+            }
+          },
+          "dependentRequired": {
+            "ttlMs": ["cacheScope"],
+            "cacheScope": ["ttlMs"]
+          },
+          "additionalProperties": true
         }
       },
       "required": ["success", "data"],
@@ -713,6 +734,7 @@
   "examples": [
     {
       "success": true,
+      "_meta": { "ttlMs": 30000, "cacheScope": "private" },
       "data": {
         "_protocol": {
           "version": "1.0.0-alpha.1",

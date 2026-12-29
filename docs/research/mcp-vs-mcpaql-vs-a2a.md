@@ -3,9 +3,12 @@ title: "Protocol Landscape: MCP vs MCP-AQL vs A2A"
 version: 1.0.0
 status: research
 date: 2026-02-07
+updated: 2026-12-29
 ---
 
 ## Protocol Landscape: MCP vs MCP-AQL vs A2A
+
+**Last Updated:** 2026-12-29
 
 > A strategic comparison of three protocols shaping how AI agents interact with the
 > world: where they overlap, where they diverge, and where the gaps are.
@@ -57,7 +60,7 @@ This document examines where they overlap, where they step on each other's toes
 
 **Origin:** Anthropic, November 2024
 **Governance:** Agentic AI Foundation (Linux Foundation), December 2025
-**Current spec:** 2025-11-25 (4th revision)
+**Current spec:** 2026-07-28
 **Backers:** Anthropic, OpenAI, Google, Microsoft, AWS, Cloudflare, Block, Bloomberg,
 and hundreds more
 
@@ -74,8 +77,8 @@ for IDE-to-language tooling.
 - **Prompts** -- Predefined message templates that guide AI behavior
 
 **Architecture:** Host → Client → Server model over JSON-RPC 2.0. Transports include
-stdio (local) and Streamable HTTP (remote). Stateful sessions with capability
-negotiation at connect time.
+stdio (local) and Streamable HTTP (remote). The protocol core is stateless.
+Each request carries its protocol version and client capabilities.
 
 **Ecosystem:** 10,000+ servers in production, 300+ clients, 97M+ monthly SDK downloads
 across TypeScript, Python, Java, C#, Go, and Rust.
@@ -182,17 +185,16 @@ merged into A2A in August 2025.
 
 ### MCP: Connect and Call
 
-1. Host launches MCP server (local process or remote HTTP endpoint)
-2. Client connects and performs capability negotiation (both sides declare what they
-   support)
-3. Server exposes Tools, Resources, and Prompts -- all definitions loaded into LLM
-   context at connect time
-4. LLM calls tools via structured function calling, gets responses
-5. Client can also provide Sampling (server requests LLM completions) and Elicitation
-   (server requests user input)
+1. The host launches a local server or connects to a remote HTTP endpoint.
+2. The client can call `server/discover` to learn server capabilities and versions.
+3. The client lists tools, resources or prompts as needed. The host chooses which
+   definitions to present to the model.
+4. The client invokes a selected tool via `tools/call`.
+5. If the server needs user input, it can return an elicitation request in an
+   `input_required` result. The client can retry with the user's response.
 
 **Wire format:** JSON-RPC 2.0 messages over stdio or Streamable HTTP
-**State:** Stateful session (capabilities fixed for session lifetime)
+**State:** Applications can pass explicit handles across requests.
 
 ### MCP-AQL: Translate and Dispatch
 
@@ -203,7 +205,7 @@ merged into A2A in August 2025.
 3. LLM connects via MCP and sees 1-5 semantic endpoints instead of dozens of tools
 4. On first contact with an unfamiliar API, the LLM introspects to discover operations
    and their constraints
-5. On subsequent calls, the LLM sends operations directly -- no introspection needed
+5. The client can reuse [fresh introspection results](../introspection.md#73-caching-recommendations) on subsequent calls
 6. The Gatekeeper enforces safety policies server-side, regardless of what the LLM was
    instructed to do
 
@@ -216,7 +218,7 @@ merged into A2A in August 2025.
 }
 ```
 
-**Discovery flow (first contact only):**
+**Discovery flow (first contact or refresh):**
 
 ```javascript
 // Step 1: What operations exist?
@@ -307,12 +309,16 @@ Authorization: Bearer <token>
 
 | | MCP | MCP-AQL | A2A |
 |---|---|---|---|
-| **Discovery mechanism** | Static -- client connects to pre-configured servers | Runtime introspection -- `introspect` operation discovers operations on demand | Agent Cards at well-known URLs |
-| **Schema loading** | All tool definitions loaded upfront into LLM context | Progressive disclosure -- discover what you need, when you need it | Agent Card skills are high-level descriptions, not detailed schemas |
+| **Discovery mechanism** | `server/discover` and cacheable lists such as `tools/list` | Runtime introspection -- `introspect` operation discovers operations on demand | Agent Cards at well-known URLs |
+| **Schema loading** | Host chooses which tool definitions to include in context | Progressive disclosure -- discover what you need, when you need it | Agent Card skills are high-level descriptions, not detailed schemas |
 | **Constraint metadata** | Tool annotations (readOnly, destructive hints) + JSON Schema for inputs | Rich constraints: enums, min/max, patterns, formats, sensitive markers, examples | Minimal -- skill descriptions are natural language |
 | **Token cost of discovery** | ~500-700 tokens per tool (50 tools = ~30,000 tokens upfront) | ~1,100 tokens total (single mode) for unlimited operations | Agent Cards fetched out of band, not in LLM context |
 
 ### Token Efficiency
+
+The estimates below assume the host presents all registered tools to the model.
+MCP's `ttlMs` and `cacheScope` let clients avoid refetching fresh lists. They leave
+the size and fidelity of the schemas in model context unchanged.
 
 | | MCP | MCP-AQL | A2A |
 |---|---|---|---|
@@ -330,7 +336,7 @@ Authorization: Bearer <token>
 | **Danger classification** | Binary: readOnly or destructive annotation | 5-level system: safe → reversible → destructive → dangerous → forbidden | N/A |
 | **Trust model** | Implicit trust in configured servers | 5-level trust: untested → generated → validated → community_reviewed → certified; gating matrix with danger levels | Authentication schemes (OAuth, OIDC, mTLS) |
 | **Hallucination prevention** | Depends on tool description quality | Unknown parameter rejection -- if LLM hallucinates `force: true`, adapter rejects and returns valid params | Depends on Agent Card quality |
-| **Confirmation workflow** | Human-in-the-loop via Sampling | Confirmation tokens for destructive operations; pattern-based auto-classification (`force_*` → dangerous, `drop_*` → forbidden) | N/A |
+| **Confirmation workflow** | Host approval or user input via elicitation | Confirmation tokens for destructive operations; pattern-based auto-classification (`force_*` → dangerous, `drop_*` → forbidden) | N/A |
 | **Auth** | OAuth 2.1 (as of Jun 2025) | Inherits MCP + per-adapter auth plugins (API key, Bearer, OAuth, mTLS, AWS SigV4) | OAuth 2.0, OIDC, mTLS, API keys, in-task auth escalation |
 | **Core principle** | Security by design (but client-enforced) | "LLM instructions are suggestions. Adapter policies are enforcement." | Secure by default (enterprise-grade from day one) |
 
@@ -372,9 +378,9 @@ Authorization: Bearer <token>
 - De facto industry standard with massive ecosystem and adoption
 - Clean three-primitive model (Tools, Resources, Prompts) with clear separation
 - Transport flexibility (stdio for dev, Streamable HTTP for production)
-- Capability negotiation prevents feature mismatches at connect time
-- Sampling and Elicitation enable rich bidirectional LLM-server interaction
-- Async Tasks (Nov 2025) handle long-running operations
+- Stateless requests support routing across replicas
+- Elicitation lets a server request user input during an operation
+- The Tasks extension supports long-running operations
 - Under neutral governance with every major AI company backing it
 
 **Weaknesses:**
@@ -382,8 +388,7 @@ Authorization: Bearer <token>
 - **Tool sprawl is the critical pain point** -- many tools consume thousands of tokens
   for schemas before any work begins, crowding out context for actual reasoning
 - No native agent-to-agent communication
-- Stateful sessions complicate horizontal scaling (sticky sessions or distributed state
-  required)
+- Applications that need cross-call state must manage its lifetime
 - Security is well-designed in spec but problematic in practice (43% command injection in
   one audit of real-world implementations; all verified servers lacked authentication in
   a Knostic scan)
@@ -777,7 +782,7 @@ variants for different scopes -- same CRUDE interface to the AI through MCP-AQL.
 Each agent uses **MCP-AQL adapters** to safely interact with its systems through CRUDE
 endpoints with protocol-enforced safety.
 
-**MCP** provides the underlying transport and session management.
+**MCP** provides the transport and carries capabilities on each request.
 
 The **Gatekeeper** ensures no agent can execute forbidden operations without
 authorization and confirmation, regardless of instructions.
@@ -811,7 +816,7 @@ authorization and confirmation, regardless of instructions.
 | | MCP | MCP-AQL | A2A |
 |---|---|---|---|
 | **Announced** | November 2024 | 2025 | April 2025 |
-| **Current version** | 2025-11-25 (4th revision) | v1.0.0-draft | v0.3 |
+| **Current version** | 2026-07-28 | v1.0.0-draft | v0.3 |
 | **Governance** | Agentic AI Foundation (Linux Foundation) | Independent | Linux Foundation (LF AI & Data) |
 | **Spec maturity** | Production-stable, widely adopted | Nearing v1.0-rc; launch imminent | Draft; breaking changes expected |
 | **Ecosystem** | 10,000+ servers, 300+ clients | 1 reference impl (DollhouseMCP V2 private beta) | 150+ backing organizations, Python SDK |
@@ -867,7 +872,8 @@ authorization and confirmation, regardless of instructions.
 
 ### MCP
 
-- [MCP Specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25)
+- [MCP Specification (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28)
+- [MCP 2026-07-28 changes and deprecations](https://modelcontextprotocol.io/specification/2026-07-28/changelog)
 - [Model Context Protocol - Wikipedia](https://en.wikipedia.org/wiki/Model_Context_Protocol)
 - [One Year of MCP](http://blog.modelcontextprotocol.io/posts/2025-11-25-first-mcp-anniversary/)
 - [MCP joins the Agentic AI Foundation](http://blog.modelcontextprotocol.io/posts/2025-12-09-mcp-joins-agentic-ai-foundation/)
