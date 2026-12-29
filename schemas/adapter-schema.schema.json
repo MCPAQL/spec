@@ -7,7 +7,7 @@
   "$defs": {
     "TransportType": {
       "type": "string",
-      "enum": ["http", "websocket", "serial", "native"],
+      "enum": ["http", "websocket", "serial", "native", "stdio", "native-applescript"],
       "description": "Transport protocol for API communication"
     },
 
@@ -29,6 +29,51 @@
       "description": "Operation danger classification for safety controls (see docs/adapter/danger-levels.md)"
     },
 
+    "EnvironmentVariableName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+
+    "StdioConfig": {
+      "type": "object",
+      "description": "Launch configuration for a child process communicating over standard input and output",
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "args": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "cwd": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "env_passthrough": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EnvironmentVariableName" },
+          "description": "Adapter environment variables to pass to the child under the same names"
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/EnvironmentVariableName" },
+          "additionalProperties": {
+            "type": "string",
+            "description": "A literal string or an exact ${env:VAR} reference resolved at launch",
+            "anyOf": [
+              { "not": { "pattern": "\\$\\{" } },
+              { "pattern": "^\\$\\{env:[A-Za-z_][A-Za-z0-9_]*\\}$" }
+            ]
+          }
+        }
+      },
+      "required": ["command"],
+      "additionalProperties": false
+    },
+
     "TargetConfig": {
       "type": "object",
       "description": "API connection configuration",
@@ -36,7 +81,7 @@
         "base_url": {
           "type": "string",
           "format": "uri",
-          "description": "Base URL for API requests"
+          "description": "Base URI, optional for stdio (e.g. stdio://tools) and native-applescript"
         },
         "transport": {
           "$ref": "#/$defs/TransportType"
@@ -46,9 +91,26 @@
         },
         "serialization": {
           "$ref": "#/$defs/SerializationType"
+        },
+        "stdio": {
+          "$ref": "#/$defs/StdioConfig"
+        },
+        "application": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?=\\s*\\S)[^\"\\\\\\u0000-\\u001f\\u007f]+$",
+          "description": "Name of the macOS application targeted by native-applescript"
         }
       },
-      "required": ["base_url", "transport", "protocol", "serialization"],
+      "required": ["transport", "protocol", "serialization"],
+      "if": {
+        "properties": { "transport": { "enum": ["http", "websocket", "serial", "native"] } }
+      },
+      "then": { "required": ["base_url"] },
+      "dependentSchemas": {
+        "stdio": { "properties": { "transport": { "const": "stdio" } } },
+        "application": { "properties": { "transport": { "const": "native-applescript" } } }
+      },
       "additionalProperties": false
     },
 

@@ -8,6 +8,7 @@ CLA
 conformance
 CRUDE
 CRUDEndpoint
+cwd
 discriminated
 FEFF
 Ffile
@@ -22,6 +23,7 @@ LLM
 MCP
 MCPAQL
 NNN
+osascript
 pageSize
 params
 paramStyle

@@ -175,7 +175,7 @@ Helper schema for graph traversal and relationship discovery:
 ### Adapter Schema
 
 Validation schema for adapter definition files:
-- `target` - API connection configuration (URL, transport, protocol)
+- `target` - [Connection settings](../docs/adapter/element-type.md#5-target-configuration) for the transport, protocol, and serialization format, including local `stdio` and `native-applescript` targets
 - `operations` - CRUDE operation mappings
 - `auth` - Authentication configuration
 - `trust` - Trust level metadata

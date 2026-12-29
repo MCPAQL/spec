@@ -1,0 +1,91 @@
+{
+  "schema": "../../schemas/adapter-schema.schema.json",
+  "ref": "#/$defs/StdioConfig",
+  "tests": [
+    {
+      "description": "literal values can be empty or contain dollar signs alongside exact environment references",
+      "data": { "command": "tools", "env": { "EMPTY": "", "PRICE": "$5", "_token2": "${env:_SOURCE2}" } },
+      "valid": true
+    },
+    {
+      "description": "REJECT: empty command",
+      "data": { "command": "" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: whitespace-only command",
+      "data": { "command": "  " },
+      "valid": false
+    },
+    {
+      "description": "REJECT: non-string argument",
+      "data": { "command": "tools", "args": ["--limit", 5] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: empty working directory",
+      "data": { "command": "tools", "cwd": "" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: whitespace-only working directory",
+      "data": { "command": "tools", "cwd": " \t " },
+      "valid": false
+    },
+    {
+      "description": "REJECT: non-string working directory",
+      "data": { "command": "tools", "cwd": false },
+      "valid": false
+    },
+    {
+      "description": "REJECT: unknown launch property",
+      "data": { "command": "tools", "inherit_env": true },
+      "valid": false
+    },
+    {
+      "description": "REJECT: passthrough name contains a hyphen",
+      "data": { "command": "tools", "env_passthrough": ["LANG", "BAD-NAME"] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: env must be a map",
+      "data": { "command": "tools", "env": ["LANG"] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: env key starts with a digit",
+      "data": { "command": "tools", "env": { "2BAD": "value" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: non-string env value",
+      "data": { "command": "tools", "env": { "PORT": 8000 } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: invalid referenced variable name",
+      "data": { "command": "tools", "env": { "TOKEN": "${env:BAD-NAME}" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: unterminated environment reference",
+      "data": { "command": "tools", "env": { "TOKEN": "${env:SOURCE" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: reference embedded in a longer value",
+      "data": { "command": "tools", "env": { "TOKEN": "Bearer ${env:SOURCE}" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: multiple references in one value",
+      "data": { "command": "tools", "env": { "TOKEN": "${env:FIRST}${env:LAST}" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: unsupported expression syntax",
+      "data": { "command": "tools", "env": { "TOKEN": "${SOURCE}" } },
+      "valid": false
+    }
+  ]
+}
