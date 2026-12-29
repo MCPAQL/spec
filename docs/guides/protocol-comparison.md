@@ -740,6 +740,14 @@ Both paths use `tools/call`. The first call below returns the operation catalog 
 { operation: "create_resource", ... }
 ```
 
+### Long-running calls with MCP Tasks
+
+An MCP 2026-07-28 client that advertises `io.modelcontextprotocol/tasks` can receive a server-issued `taskId` for an eligible EXECUTE call. With the [optional bridge](../mcp-integration.md#18-mcp-tasks-bridge), poll `tasks/get` for status and the eventual tool result. Use `tasks/cancel` to request an authorized `abort_execution`. If you need to know whether cancellation took effect, check the final status.
+
+Polling replaces blocking `tasks/result`. Keep the ID returned by the server. MCP dropped `tasks/list` to avoid exposing one caller's tasks to another on stateless transports. [ADR-008](../adr/ADR-008-execute-mcp-tasks-interop.md) explains how the same concern shapes execution handles and confirmation tokens.
+
+The MCP-AQL driver uses `execution_id` to report steps and obeys each `AutonomyDirective`. A task can still show [`working`](../versions/v1.0.0-draft.md#846-mcp-tasks-state-mapping) while the agent waits for a human or is hard-blocked. `tasks/update` cannot resume the execution or answer a safety challenge.
+
 ---
 
 ## Comprehensive Concept Mapping

@@ -15,6 +15,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-005](ADR-005-introspection-system.md) | Introspection System | Accepted | GraphQL-style runtime discovery via `introspect` operation |
 | [ADR-006](ADR-006-discriminated-responses.md) | Discriminated Responses | Accepted | `{ success, data }` or `{ success, error }` response format |
 | [ADR-007](ADR-007-tiered-schema-fidelity.md) | Tiered Schema Fidelity under JSON Schema 2020-12 | Accepted | Flat tool inputs, per-operation schemas on demand, and full unions offline |
+| [ADR-008](ADR-008-execute-mcp-tasks-interop.md) | EXECUTE and MCP Tasks Interoperability | Proposed | Optional polling and cancellation with caller-bound handles and native supervision |
 
 ## ADR Format
 
@@ -50,7 +51,7 @@ Each ADR follows this structure:
 
 When proposing a new ADR:
 
-1. Use the next available number (ADR-008, etc.)
+1. Use the next available number (ADR-009, etc.)
 2. Follow the naming convention: `ADR-NNN-short-title.md`
 3. Use RFC 2119 keywords (MUST, SHOULD, MAY) for normative statements
 4. Focus on protocol-level decisions, not implementation details
