@@ -942,6 +942,8 @@ Apply these rules on both transports.
 3. Discard affected entries immediately on `notifications/tools/list_changed`, another relevant change notification, a removal error or a change in authorization context, credentials or configuration. A catalog can change behind stable MCP endpoints without a [tool list notification](./mcp-integration.md#572-client-notifications-and-prompt-caching).
 4. Compare [operation set versions](#412-operation-set-version) for equality on the next operations query. A different `operation_set_version` invalidates all previous operation and type lists and details for that catalog. Restart discovery if pages disagree. If the version is absent, re-query when freshness matters.
 
+The adapter manages its [own cached state](./versions/v1.0.0-draft.md#233-session-scoped-state) separately. Partition private entries by caller, authorization context, query arguments and any applicable server-issued context handle. Ordinary discovery requires no session ID. A client cache hit neither renews a handle nor grants permission to call an operation.
+
 Adapters MUST replace cached introspection data atomically with the registry on a [tool list change](./mcp-integration.md#57-tool-list-changes). The version identifies the catalog contents. Changing a TTL alone leaves that version unchanged.
 
 Caching saves a wire round trip. A model still needs the relevant parameter definitions in context to construct a call. Cache hits neither improve schema fidelity nor reduce the size of those definitions.

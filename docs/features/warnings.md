@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -569,6 +569,8 @@ Implementations SHOULD deduplicate warnings before including them in responses:
 2. **Semantic duplicates** - Warnings with the same `code` but minor variations in `details` (e.g., same metric at same threshold) MAY be collapsed
 3. **Counting** - When deduplicating, implementations MAY add an `occurrence_count` field to indicate how many times the warning occurred
 
+Across requests, an adapter MUST scope suppression to the same authenticated caller, authorization context and server-issued [context or execution handle](../versions/v1.0.0-draft.md#233-session-scoped-state). Discard that history when its scope ends. Without a shared context, start each request with an empty history.
+
 **Example with occurrence count:**
 ```json
 {
@@ -586,7 +588,7 @@ Implementations SHOULD deduplicate warnings before including them in responses:
 
 Clients MAY implement additional deduplication when:
 
-1. **Session-level deduplication** - Suppress warnings already shown in the current session (a session is the lifetime of a single MCP connection; see [Section 2.3](../versions/v1.0.0-draft.md#23-session-lifecycle))
+1. **Session-level deduplication** - Keep a separate history per caller and [application context](../versions/v1.0.0-draft.md#23-session-lifecycle). A new HTTP connection alone does not reset it.
 2. **Time-based deduplication** - Suppress warnings seen within a configurable window (e.g., 5 minutes)
 3. **Code-based filtering** - Allow users to dismiss specific warning codes
 

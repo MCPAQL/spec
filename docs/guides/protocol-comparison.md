@@ -4,6 +4,8 @@ version: 1.0.0
 status: draft
 ---
 
+**Last Updated:** 2026-12-29
+
 > This document helps developers familiar with GraphQL, MongoDB, REST, SQL, or classic MCP
 > understand MCP-AQL by mapping familiar concepts to their MCP-AQL equivalents.
 
@@ -486,11 +488,11 @@ paths:
 
 | Aspect | REST | MCP-AQL |
 |--------|------|---------|
-| **Transport** | HTTP | MCP (stdio/SSE) |
+| **Transport** | HTTP | MCP (stdio or Streamable HTTP) |
 | **Versioning** | URL path (`/v1/...`) | Schema version in response |
 | **HATEOAS** | Links in responses | Introspection for discovery |
-| **Caching** | HTTP headers | Server-managed |
-| **Authentication** | Headers (Bearer, API key) | MCP session-based |
+| **Caching** | HTTP headers | [Result metadata and client cache boundaries](../versions/v1.0.0-draft.md#54-cache-metadata) |
+| **Authentication** | Headers (Bearer, API key) | [Authenticated caller context](../versions/v1.0.0-draft.md#232-session-boundaries) checked on each handle use |
 
 ---
 

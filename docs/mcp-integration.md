@@ -51,6 +51,10 @@ This specification covers:
 
 MCP-AQL adapters are MCP servers that expose operations through semantic endpoint families or a single unified endpoint. The standard CRUDE profile is one semantic-endpoint pattern, but adapters MAY define alternate semantic endpoint families that better match the target domain. All MCP transport and lifecycle requirements apply. This specification defines additional requirements specific to MCP-AQL tool registration and error handling.
 
+Under [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning), each request declares its version and client capabilities in JSON-RPC `params._meta`. There is no `initialize` / `notifications/initialized` handshake. Those declarations govern protocol negotiation only. Client application `_meta` inside tool arguments is [untrusted](./versions/v1.0.0-draft.md#235-session-identification) and MUST NOT determine identity, authorization or approval.
+
+For [cross-call state](./versions/v1.0.0-draft.md#232-session-boundaries), send the server-issued handle as a tool argument. For example, send `params.arguments.params.execution_id` on a later `tools/call` POST. The server checks the handle against the authenticated caller, current permissions and expiry on that request. A legacy handshake or a persistent stdio channel can bound local state without granting permissions.
+
 [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog) formally deprecates Roots, Sampling, and MCP Logging. MCP-AQL has no normative dependency on any of the three. Adapters can omit them and still meet all MCP-AQL requirements, including audit logging.
 
 ### 1.5 Streamable HTTP Routing
@@ -659,16 +663,21 @@ MCP supports progress notifications for long-running operations via the `notific
 
 ### 5.2 Progress Token Handling
 
-Clients MAY include a `_meta.progressToken` in requests to receive progress updates:
+Clients MAY include `params._meta.progressToken` in an MCP request to receive progress updates. It correlates notifications for that request only. Use the [execution handle](./versions/v1.0.0-draft.md#843-state-response-format) for later calls. This example shows the JSON-RPC `params` of a `tools/call` request.
 
 ```json
 {
-  "operation": "execute_agent",
-  "params": {
-    "element_name": "MyAgent",
-    "parameters": { "goal": "Review code" }
+  "name": "mcp_aql_execute",
+  "arguments": {
+    "operation": "execute_agent",
+    "params": {
+      "element_name": "MyAgent",
+      "parameters": { "goal": "Review code" }
+    }
   },
   "_meta": {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
     "progressToken": "progress_abc123"
   }
 }
@@ -745,7 +754,7 @@ When a wrapped server advertises `capabilities.tools.listChanged: true` and send
 
 Keep serving the last complete snapshot if a page or rebuild fails. If another notification arrives during the refresh, schedule a fresh pass so an earlier response cannot overwrite a later update. Hosts that generate adapters can [reuse a cached adapter](./adapter/generator.md#54-caching-generated-adapters) keyed by the canonical hash of the complete upstream tool list.
 
-An in-flight call keeps the binding it resolved before the swap. Return its actual result, including any upstream failure, without replaying the call. A later invocation of a removed operation MUST return [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed) without dispatch. Track removed names per caller until they reappear or the session ends. Check for removal before reporting an unknown name or an `enum` mismatch on calls that reach the adapter.
+An in-flight call keeps the binding it resolved before the swap. Return its actual result, including any upstream failure, without replaying the call. A later invocation of a removed operation MUST return [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed) without dispatch if the name was visible to this caller in the same [application context](./versions/v1.0.0-draft.md#233-session-scoped-state). Track removed names until they reappear or that context ends. Check for removal before reporting an unknown name or an `enum` mismatch on calls that reach the adapter.
 
 #### 5.7.2 Client Notifications and Prompt Caching
 
