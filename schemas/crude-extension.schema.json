@@ -27,6 +27,31 @@
       },
       "additionalProperties": false
     },
+    "Safety": {
+      "type": "object",
+      "description": "Supervised execution for every advertised CRUDE group. Omit the whole claim unless all five guarantees apply.",
+      "required": [
+        "gatekeeper_profiles",
+        "execution_safety_loop",
+        "confirmation_tokens",
+        "per_agent_hard_blocks",
+        "reserved_operations"
+      ],
+      "properties": {
+        "gatekeeper_profiles": {
+          "description": "Case-sensitive identifiers of enforced policy profiles. Deny takes precedence over confirm and allow.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+        },
+        "execution_safety_loop": { "const": "enforcing" },
+        "confirmation_tokens": { "const": "single_use" },
+        "per_agent_hard_blocks": { "const": true },
+        "reserved_operations": { "const": true }
+      },
+      "additionalProperties": false
+    },
     "ServerSettings": {
       "type": "object",
       "required": ["revision", "adapters"],
@@ -37,6 +62,12 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/Adapter" }
+        },
+        "safety": { "$ref": "#/$defs/Safety" }
+      },
+      "dependentSchemas": {
+        "safety": {
+          "properties": { "revision": { "pattern": "^1\\.[1-9]" } }
         }
       }
     },
@@ -45,7 +76,8 @@
       "required": ["revision"],
       "properties": {
         "revision": { "$ref": "#/$defs/Revision" },
-        "adapters": false
+        "adapters": false,
+        "safety": false
       }
     },
     "DiscoverResult": {
@@ -103,7 +135,14 @@
         "tools": {},
         "extensions": {
           "org.mcpaql/crude": {
-            "revision": "1.0.0",
+            "revision": "1.1.0",
+            "safety": {
+              "gatekeeper_profiles": ["production"],
+              "execution_safety_loop": "enforcing",
+              "confirmation_tokens": "single_use",
+              "per_agent_hard_blocks": true,
+              "reserved_operations": true
+            },
             "adapters": [
               {
                 "create": "github_mcp_aql_create",

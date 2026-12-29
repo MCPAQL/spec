@@ -38,6 +38,8 @@ A security layer (called "Gatekeeper" in this specification) provides centralize
 
 The Gatekeeper is an **optional** feature. All adapters exposing semantic endpoints MUST enforce [endpoint binding](../versions/v1.0.0-draft.md#62-operation-routing), even without a Gatekeeper.
 
+Servers that meet the [supervised execution requirements](../versions/v1.0.0-draft.md#1033-supervised-execution) can publish `safety.gatekeeper_profiles` in the `org.mcpaql/crude` settings of `server/discover`. Each identifier names a documented set of rules already in force across the listed groups. For example, a `production` profile might deny publishing and require confirmation for deletion. A client cannot select a less restrictive profile through either form of [request metadata](../versions/v1.0.0-draft.md#235-session-identification).
+
 ### 1.3 Core Principle
 
 > "LLM instructions are suggestions. Adapter policies are enforcement."
@@ -150,6 +152,8 @@ When multiple policies apply, most restrictive wins:
 deny > confirm > allow
 ```
 
+For a matching `deny`, return [`PERMISSION_DENIED`](../error-codes.md#410-permission_denied) before invoking a handler, queuing work or contacting the upstream service. A confirmation token cannot override a denial. The [Safety Layer tests](../conformance-testing.md#38-safety-layer-tests) exercise conflicting rules for each declared profile.
+
 ---
 
 ## 4. Confirmation System
@@ -257,7 +261,7 @@ When the Gatekeeper operates within the [Execution Safety Loop](execution-safety
 
 ### 7.1 Gatekeeper Blocks as Notifications
 
-When the Gatekeeper denies an operation during execution, the block is recorded and surfaced as a `permission_pending` notification in the next `AutonomyDirective` response. This allows bridge agents and remote interfaces to relay approval requests to human operators through their communication channel.
+When the Gatekeeper requires confirmation during execution, the next `AutonomyDirective` carries a `permission_pending` notification. A bridge can relay that request to a human operator. An outright policy denial has no approval path. A [`deny` pattern on an intended action](../versions/v1.0.0-draft.md#872-evaluation-pipeline) also triggers an agent-level hard stop in enforcing mode.
 
 ### 7.2 Policy Evaluation for `nextActionHint`
 

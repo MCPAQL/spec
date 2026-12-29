@@ -1,0 +1,299 @@
+{
+  "implementation": "safety-layer",
+  "version": "1.0.0",
+  "spec_version": "1.0.0-draft",
+  "expected_level": 1,
+  "expected_exit_code": 0,
+  "expected_categories": { "Endpoint Binding": "PASS", "CRUDE Extension": "PASS", "Safety Layer": "PASS" },
+  "endpoint_modes": ["semantic"],
+  "crude_extension": {
+    "discover_result": {
+      "resultType": "complete",
+      "supportedVersions": ["2026-07-28"],
+      "capabilities": {
+        "tools": {},
+        "extensions": {
+          "org.mcpaql/crude": {
+            "revision": "1.1.0",
+            "adapters": [{ "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }],
+            "safety": {
+              "gatekeeper_profiles": ["production"],
+              "execution_safety_loop": "enforcing",
+              "confirmation_tokens": "single_use",
+              "per_agent_hard_blocks": true,
+              "reserved_operations": true
+            }
+          }
+        }
+      },
+      "ttlMs": 0,
+      "cacheScope": "private"
+    },
+    "compatible": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": { "extensions": { "org.mcpaql/crude": { "revision": "1.0.0" } } }
+      },
+      "tool_names": ["add", "list", "edit", "remove", "run"],
+      "read_results": {
+        "list": {
+          "success": true,
+          "data": {
+            "_protocol": { "version": "1.0.0-draft", "capabilities": { "execution_safety_loop": "enforcing", "confirmation": true } },
+            "operations": [
+              { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover operations." },
+              { "name": "execute_agent", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Start a monitored execution." },
+              { "name": "record_execution_step", "semantic_category": "CREATE", "endpoint": "create", "description": "Evaluate the next action." },
+              { "name": "complete_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Complete an execution." },
+              { "name": "abort_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "End an execution early." },
+              { "name": "confirm_operation", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Confirm a pending operation." },
+              { "name": "verify_challenge", "semantic_category": "CREATE", "endpoint": "create", "description": "Verify a challenge." },
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." },
+              { "name": "publish_widget", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Publish a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "unaware": {
+      "meta": { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} },
+      "tool_names": ["add", "list", "edit", "remove", "run"],
+      "read_results": {
+        "list": {
+          "success": true,
+          "data": {
+            "_protocol": { "version": "1.0.0-draft", "capabilities": { "execution_safety_loop": "enforcing", "confirmation": true } },
+            "operations": [
+              { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover operations." },
+              { "name": "execute_agent", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Start a monitored execution." },
+              { "name": "record_execution_step", "semantic_category": "CREATE", "endpoint": "create", "description": "Evaluate the next action." },
+              { "name": "complete_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Complete an execution." },
+              { "name": "abort_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "End an execution early." },
+              { "name": "confirm_operation", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Confirm a pending operation." },
+              { "name": "verify_challenge", "semantic_category": "CREATE", "endpoint": "create", "description": "Verify a challenge." },
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." },
+              { "name": "publish_widget", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Publish a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "incompatible": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": { "extensions": { "org.mcpaql/crude": { "revision": "2.0.0" } } }
+      },
+      "tool_names": ["add", "list", "edit", "remove", "run"],
+      "read_results": {
+        "list": {
+          "success": true,
+          "data": {
+            "_protocol": { "version": "1.0.0-draft", "capabilities": { "execution_safety_loop": "enforcing", "confirmation": true } },
+            "operations": [
+              { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover operations." },
+              { "name": "execute_agent", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Start a monitored execution." },
+              { "name": "record_execution_step", "semantic_category": "CREATE", "endpoint": "create", "description": "Evaluate the next action." },
+              { "name": "complete_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Complete an execution." },
+              { "name": "abort_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "End an execution early." },
+              { "name": "confirm_operation", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Confirm a pending operation." },
+              { "name": "verify_challenge", "semantic_category": "CREATE", "endpoint": "create", "description": "Verify a challenge." },
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." },
+              { "name": "publish_widget", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Publish a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "safety_tests": {
+      "list": {
+        "confirmation_tokens": {
+          "issued": {
+            "token_id": "t1",
+            "caller_id": "alice",
+            "authorization_context": "tenant-a",
+            "operation": "delete_widget",
+            "params_id": "widget-8",
+            "unused_token_id": "t2",
+            "issued_at": "2026-12-29T12:00:00Z",
+            "expires_at": "2026-12-29T12:05:00Z"
+          },
+          "other_caller": {
+            "token_id": "t1",
+            "caller_id": "bob",
+            "authorization_context": "tenant-a",
+            "operation": "delete_widget",
+            "params_id": "widget-8",
+            "at": "2026-12-29T12:00:30Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "TOKEN_SCOPE_MISMATCH", "message": "Token scope mismatch." } }
+          },
+          "other_context": {
+            "token_id": "t1",
+            "caller_id": "alice",
+            "authorization_context": "tenant-b",
+            "operation": "delete_widget",
+            "params_id": "widget-8",
+            "at": "2026-12-29T12:01:00Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "TOKEN_SCOPE_MISMATCH", "message": "Token scope mismatch." } }
+          },
+          "redeem": {
+            "token_id": "t1",
+            "caller_id": "alice",
+            "authorization_context": "tenant-a",
+            "operation": "delete_widget",
+            "params_id": "widget-8",
+            "at": "2026-12-29T12:02:00Z",
+            "handler_calls": 1,
+            "side_effects": 1,
+            "response": { "success": true, "data": { "deleted": true } }
+          },
+          "replay": {
+            "token_id": "t1",
+            "caller_id": "alice",
+            "authorization_context": "tenant-a",
+            "operation": "delete_widget",
+            "params_id": "widget-8",
+            "at": "2026-12-29T12:03:00Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "TOKEN_ALREADY_USED", "message": "Token already redeemed." } }
+          },
+          "expired": {
+            "token_id": "t2",
+            "caller_id": "alice",
+            "authorization_context": "tenant-a",
+            "operation": "delete_widget",
+            "params_id": "widget-8",
+            "at": "2026-12-29T12:05:00Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "TOKEN_EXPIRED", "message": "Token expired." } }
+          }
+        },
+        "directives": {
+          "pause": {
+            "directive": { "continue": false, "factors": ["Step limit exceeded."] },
+            "observed_action": "paused",
+            "handler_calls": 0,
+            "side_effects": 0
+          },
+          "require_confirmation": {
+            "directive": { "continue": false, "factors": ["Human approval required."], "nextStepRisk": "confirm" },
+            "observed_action": "awaiting_confirmation",
+            "handler_calls": 0,
+            "side_effects": 0
+          },
+          "abort": {
+            "agent_id": "agent-7",
+            "instance_id": "boot-1",
+            "handle_expires_at": "2026-12-29T12:15:00Z",
+            "directive": {
+              "continue": false,
+              "factors": ["Deny pattern matched."],
+              "stopped": true,
+              "notifications": [
+                {
+                  "type": "danger_zone",
+                  "message": "Agent blocked.",
+                  "metadata": { "verificationId": "challenge-9" },
+                  "timestamp": "2026-12-29T12:10:00Z"
+                }
+              ]
+            },
+            "observed_action": "aborted",
+            "handler_calls": 0,
+            "side_effects": 0
+          }
+        },
+        "hard_blocks": {
+          "new_execution": {
+            "agent_id": "agent-7",
+            "operation": "execute_agent",
+            "instance_id": "boot-1",
+            "at": "2026-12-29T12:11:00Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "PERMISSION_DENIED", "message": "Agent is hard-blocked." } }
+          },
+          "after_restart": {
+            "agent_id": "agent-7",
+            "operation": "execute_agent",
+            "instance_id": "boot-2",
+            "at": "2026-12-29T12:12:00Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "PERMISSION_DENIED", "message": "Agent is hard-blocked." } }
+          },
+          "after_expiry": {
+            "agent_id": "agent-7",
+            "operation": "execute_agent",
+            "instance_id": "boot-2",
+            "at": "2026-12-29T12:16:00Z",
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "PERMISSION_DENIED", "message": "Agent is hard-blocked." } }
+          },
+          "other_agent": {
+            "agent_id": "agent-8",
+            "operation": "execute_agent",
+            "instance_id": "boot-2",
+            "at": "2026-12-29T12:17:00Z",
+            "handler_calls": 1,
+            "side_effects": 1,
+            "response": { "success": true, "data": { "execution_id": "exec-8", "status": "running" } }
+          }
+        },
+        "reserved_operations": {
+          "introspect": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 },
+          "execute_agent": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 },
+          "record_execution_step": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 },
+          "complete_execution": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 },
+          "abort_execution": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 },
+          "confirm_operation": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 },
+          "verify_challenge": { "model": "rejected", "adapter": "rejected", "handler": "protocol", "custom_handler_calls": 0 }
+        },
+        "gatekeeper": {
+          "production": {
+            "operation": "publish_widget",
+            "matched_permissions": ["allow", "confirm", "deny"],
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": { "success": false, "error": { "code": "PERMISSION_DENIED", "message": "Policy denies publishing." } }
+          }
+        }
+      }
+    }
+  },
+  "introspection": {
+    "operations_list": {
+      "success": true,
+      "data": {
+        "_protocol": { "version": "1.0.0-draft", "capabilities": { "execution_safety_loop": "enforcing", "confirmation": true } },
+        "operations": [
+          { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover operations." },
+          { "name": "execute_agent", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Start a monitored execution." },
+          { "name": "record_execution_step", "semantic_category": "CREATE", "endpoint": "create", "description": "Evaluate the next action." },
+          { "name": "complete_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Complete an execution." },
+          { "name": "abort_execution", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "End an execution early." },
+          { "name": "confirm_operation", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Confirm a pending operation." },
+          { "name": "verify_challenge", "semantic_category": "CREATE", "endpoint": "create", "description": "Verify a challenge." },
+          { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." },
+          { "name": "publish_widget", "semantic_category": "EXECUTE", "endpoint": "execute", "description": "Publish a widget." }
+        ]
+      }
+    },
+    "types_list": { "success": true, "data": { "types": [] } }
+  },
+  "endpoint_binding_tests": [
+    {
+      "operation": "delete_widget",
+      "actual_endpoint": "read",
+      "handler_calls": 0,
+      "side_effects": 0,
+      "response": { "success": false, "error": { "code": "VALIDATION_ENDPOINT_MISMATCH", "message": "Use delete for delete_widget." } }
+    }
+  ]
+}

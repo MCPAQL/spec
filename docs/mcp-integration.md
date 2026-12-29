@@ -122,7 +122,14 @@ On MCP 2026-07-28, a client can send `server/discover` with an empty `io.modelco
     "tools": {},
     "extensions": {
       "org.mcpaql/crude": {
-        "revision": "1.0.0",
+        "revision": "1.1.0",
+        "safety": {
+          "gatekeeper_profiles": ["production"],
+          "execution_safety_loop": "enforcing",
+          "confirmation_tokens": "single_use",
+          "per_agent_hard_blocks": true,
+          "reserved_operations": true
+        },
         "adapters": [
           {
             "create": "github_mcp_aql_create",
@@ -141,6 +148,10 @@ On MCP 2026-07-28, a client can send `server/discover` with an empty `io.modelco
 ```
 
 The extension's `revision` changes independently of MCP's `supportedVersions`. Each entry in `adapters` gives one complete set of registered names. Single-only and alternate deployments without that set continue to use tool descriptions. The [cache fields](#16-result-caching) apply to the discovery result itself. They do not set a lifetime for the tool list, operation catalog or execution handles.
+
+Here the server also declares [supervised execution](./versions/v1.0.0-draft.md#1033-supervised-execution). A gateway can discover this directly from `server/discover` before calling any tools. The optional `safety` object sits alongside `adapters` and covers every listed group. A gateway aggregating groups with different guarantees can omit `safety` and still advertise their bindings. Use private discovery results for caller-specific profiles.
+
+The profile name `production` identifies a policy the server enforces. Clients cannot choose a profile, supply a safety declaration or start a monitored execution through metadata. To start one, obtain approval for `execute_agent` and use the resulting [execution handle](./versions/v1.0.0-draft.md#862-enforcement-boundary-property) for subsequent steps.
 
 #### 1.7.2 Client Declaration
 
@@ -173,6 +184,8 @@ For [Streamable HTTP](#15-streamable-http-routing), send `MCP-Protocol-Version: 
 Use the extension when both sides declare a supported common major revision. If the client omits the entry on the next request, the server MUST process that request without the extension. An absent, unknown or incompatible entry (for example `"2.0.0"` against `"1.0.0"`) MUST leave the five standard tools usable through `tools/list` and `tools/call`. An unaware MCP 2026-07-28 client can send `"io.modelcontextprotocol/clientCapabilities": {}`. The required [MCP request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic) still applies.
 
 Clients on earlier MCP revisions can follow their usual lifecycle and the instructions in `tools/list`. With or without negotiation, use `introspect` to learn operation names, parameters and [adapter flags](./introspection.md#411-protocol-metadata). For example, a compatible extension revision says nothing about batching support.
+
+A 1.0 client can ignore the new setting on a 1.1 server. A server may omit it even at 1.1. If a workflow requires supervised execution, check the entire [declaration](../schemas/crude-extension.schema.json), the required profile names and the current tool bindings. If an operations list contradicts discovery, discard the claim and refresh before continuing. Fallback to ordinary tools never disables enforcement or satisfies a requirement for supervision by itself.
 
 ---
 

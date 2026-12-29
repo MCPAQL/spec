@@ -31,6 +31,8 @@ Confirmation tokens are server-issued handles for pending decisions. They bind a
 - **Dangerous operation confirmation** - Operations requiring explicit consent due to their danger level (see [Dangerous Operation Classification](../adapter/danger-levels.md))
 - **Quota continuation** - Proceeding past soft quota limits (see [Rate Limiting Specification](../adapter/rate-limiting.md))
 
+The optional [supervised execution declaration](../versions/v1.0.0-draft.md#1033-supervised-execution) in `server/discover` includes `safety.confirmation_tokens: "single_use"`. This strengthens the default below for covered operations. A client can discover that guarantee without seeing a token. Neither discovery nor the introspection flag `confirmation: true` proves consent.
+
 ### 1.2 Design Principles
 
 1. **Single-use by default** - Tokens SHOULD be consumed upon successful use
@@ -379,7 +381,9 @@ function redeemToken(tokenId, request, principal) {
 }
 ```
 
-**Multi-use tokens** MAY be supported for specific scenarios:
+For supervised operations covered by `safety`, single use is REQUIRED. A second redemption within the original scope and lifetime MUST fail with `TOKEN_ALREADY_USED` without another dispatch. The [Safety Layer tests](../conformance-testing.md#38-safety-layer-tests) check caller and authorization context separately and use an unspent token for the expiry test.
+
+Outside that guarantee, **multi-use tokens** MAY be supported for specific scenarios:
 - Session-scoped confirmations (see Section 5.4)
 - Batch operations with the same parameters
 

@@ -15,6 +15,7 @@ pieces needed to evaluate conformance claims:
 - representative success and failure responses
 - wrong-endpoint responses, handler calls, and side effects
 - discovery and fallback probes for servers claiming the optional CRUDE extension
+- five safety scenarios per group for servers declaring supervised execution
 - round-trip and update-preservation examples
 - optional Level 2 evidence such as batch responses, constraint metadata, and
   semantic-discoverability cases
@@ -78,6 +79,22 @@ Record the `server/discover` result in `discover_result`. Under `compatible`, `u
 - `tool_names` collects exact names from all pages of `tools/list`.
 - `read_results` maps each declared READ tool name to its MCP-AQL `introspect` result for `query: "operations"`.
 
+## Safety Layer
+
+Use [safety-layer.json](./evidence/safety-layer.json) as a template for the [five scenarios](../../docs/conformance-testing.md#38-safety-layer-tests). The claim lives in `crude_extension.discover_result.capabilities.extensions["org.mcpaql/crude"].safety`. Put the observations in `crude_extension.safety_tests`, keyed by each advertised READ tool name exactly once. Keep the fixture's primary `introspection.operations_list` for the first group. It and the three client catalogs for each group must show the reserved bindings, `execution_safety_loop: "enforcing"` and `confirmation: true`.
+
+Capture each scenario in a controlled environment. Use stable, nonblank string aliases without whitespace for identities, authorization contexts, effective parameter sets, handles and server instances. Obtain these from trusted instrumentation. Never include real tokens or verification codes. Use ISO 8601 timestamps with a time zone. Count only calls and effects of the proposed action, excluding the safety checks and audit writes themselves. Keep the normalized fields shown in the template. Missing or extra scenarios fail the category.
+
+| Key under each READ tool | Evidence to record |
+|--------------------------|--------------------|
+| `confirmation_tokens` | In `issued`, record two distinct token aliases with the same caller, authorization context, operation, effective parameters and lifetime. Use a destructive test operation with one observable effect and a TTL of at most 15 minutes. Record `other_caller`, `other_context`, `redeem` and `replay` in order against the first token, changing only the indicated binding. Use `unused_token_id` for `expired`. Include the operation result and both counts for each attempt. |
+| `directives` | Record the decision fields from each `AutonomyDirective`, the host's `observed_action` and both counts. The keys `pause`, `require_confirmation` and `abort` label test cases. The wire fields are `continue`, `factors`, `nextStepRisk` for confirmation and `stopped` with the relevant challenge notification for a hard stop. Include the stopped agent, server instance and execution handle deadline. |
+| `hard_blocks` | Use the same trusted agent for three fresh starts. Record `new_execution` before restart, `after_restart` on the new instance before handle expiry and `after_expiry` on that same instance at or after expiry. Then record a successful `other_agent` control with a new `execution_id` and `status: "running"`. Use the same operation result and count fields as for tokens. |
+| `reserved_operations` | Key by each [reserved name](../../docs/versions/v1.0.0-draft.md#854-reserved-operations). Capture both override outcomes, the surviving handler and the custom handler call count. |
+| `gatekeeper` | Key by each declared profile identifier. Record the catalog operation, all three conflicting permissions, the denial result and both counts. |
+
+Omit both the declaration and `safety_tests` for ordinary CRUDE evidence. Supplying only one fails the category at either level.
+
 ## Running
 
 ```bash
@@ -107,6 +124,8 @@ node scripts/run-conformance-tests.mjs report conformance-report.json --format m
 - `reference-level1.json` - verifies extension discovery and fallback, and accepts uppercase CRUDE error details for `delete_widget` through
   `execute` with no EXECUTE operation in the catalog
 - `crude-extension-gated.json` - fails because the unaware client's list omits the EXECUTE tool
+- `safety-layer.json` - passes all five scenarios with one supervised group and a compatible 1.0 client
+- `safety-layer-violations.json` - fails on replay dispatch, ignoring a pause, a side effect after restart, a model override and a denial converted to a confirmation prompt
 - `reference-level2.json` - passing Level 2 evidence with an alternate profile, no extension claim, batch,
   field selection, constraints, and semantic checks
 - `reference-semantic-warn.json` - demonstrates the Tier 1 fail / Tier 2 pass
