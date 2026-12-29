@@ -13,6 +13,14 @@
     "operations_list": {
       "success": true,
       "data": {
+        "_protocol": {
+          "version": "1.0.0-draft",
+          "capabilities": {
+            "batch": true,
+            "batch_max_operations": 25,
+            "batch_excluded_endpoints": []
+          }
+        },
         "operations": [
           {
             "name": "introspect",
@@ -292,9 +300,7 @@
   ],
   "batch_example": {
     "success": true,
-    "data": {
-      "batch_id": "batch_123"
-    },
+    "data": null,
     "results": [
       {
         "index": 0,
@@ -307,10 +313,24 @@
         }
       }
     ],
+    "halted_at": {
+      "index": 1,
+      "operation": "update_widget",
+      "result": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_SINGLE_CALL_REQUIRED",
+          "message": "Operation 'update_widget' requires a standalone call"
+        }
+      }
+    },
+    "pending_operations": [],
     "summary": {
-      "total": 1,
+      "total": 2,
       "succeeded": 1,
-      "failed": 0
+      "failed": 0,
+      "halted": 1,
+      "pending": 0
     }
   },
   "constraint_tests": [

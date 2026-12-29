@@ -692,9 +692,13 @@ Adapters MAY support batch operations. When supported, the format MUST be:
 }
 ```
 
+Adapters MUST reject a request containing both `operation` and `operations` at the top level with `VALIDATION_AMBIGUOUS_REQUEST`. An endpoint that does not accept batches (for example, EXECUTE) rejects a batch with `VALIDATION_BATCH_NOT_ALLOWED`. An empty batch or one exceeding `capabilities.batch_max_operations` returns `VALIDATION_BATCH_SIZE`.
+
+These [batch validation errors](./error-codes.md#412-batch-validation) return `success: false` before any operation runs. Clients can check `batch_max_operations` and `batch_excluded_endpoints` in [introspection](./introspection.md#411-protocol-metadata) before submitting a batch.
+
 ### 7.2 Batch Response Format
 
-Batch responses MUST include individual results for each operation:
+Batch responses MUST include an individual result for each completed operation. A [halted batch](#75-confirmation-gated-batch-operations) reports the gated operation and the remaining operations separately.
 
 ```json
 {
@@ -720,7 +724,7 @@ Conformant batch implementations MUST follow these semantics:
 1. Operations execute in array order
 2. Failure of one operation MUST NOT prevent subsequent operations from executing
 3. Each operation result is independent
-4. The overall `success` is `true` if the batch completed processing (even with individual failures)
+4. The overall `success` is `true` if the batch completed processing (even with individual failures) or halted for approval under §7.5
 5. The overall `success` is `false` only for batch-level errors (malformed request, authentication failure)
 
 ### 7.4 Cross-Endpoint Batching
@@ -734,15 +738,16 @@ Mixing operations across endpoints in a single batch is NOT RECOMMENDED. Impleme
 
 ### 7.5 Confirmation-Gated Batch Operations
 
-When a batch operation encounters a `CONFIRMATION_REQUIRED` response, special handling is needed to maintain state consistency.
+A gated operation can require a confirmation token or the host's approval of a separate call. The code in `halted_at.result.error.code` tells the client how to continue.
 
 #### 7.5.1 The Problem
 
-Consider a batch where operations depend on each other:
+Consider a batch on an endpoint that handles all three operations.
 
 ```json
 {
   "operations": [
+    { "operation": "update_user", "params": { "user_id": "alice", "input": { "active": false } } },
     { "operation": "delete_user", "params": { "user_id": "alice" } },
     { "operation": "send_notification", "params": { "user_id": "alice", "message": "Account deleted" } }
   ]
@@ -753,12 +758,11 @@ If `delete_user` requires confirmation, executing `send_notification` anyway wou
 
 #### 7.5.2 Batch Halting (RECOMMENDED)
 
-When an operation returns `CONFIRMATION_REQUIRED`, the batch SHOULD halt:
+The adapter SHOULD halt at the first operation that needs approval. It returns completed results in order, identifies the gated operation in `halted_at`, and leaves all later operations unexecuted in `pending_operations`. Indices refer to the original request and start at zero.
 
-1. Operations before the gated operation execute normally
-2. The gated operation returns `CONFIRMATION_REQUIRED` with a confirmation token
-3. Subsequent operations do NOT execute
-4. Response includes partial results and continuation information
+**Token-based confirmation**
+
+When the gated operation returns `CONFIRMATION_REQUIRED`, the adapter includes the confirmation token in `halted_at.result.error.details.confirmation_token`.
 
 ```json
 {
@@ -798,9 +802,42 @@ When an operation returns `CONFIRMATION_REQUIRED`, the batch SHOULD halt:
 }
 ```
 
+**Pre-flight single-call halt**
+
+Adapters that rely on the host's per-call approval, such as generated adapters, MAY use a pre-flight halt. The adapter MUST stop **before** invoking the gated operation and return `VALIDATION_SINGLE_CALL_REQUIRED` without issuing a confirmation token. Approval of the batch does not authorize the gated operation.
+
+```json
+{
+  "success": true,
+  "data": null,
+  "results": [
+    { "index": 0, "operation": "update_user", "result": { "success": true, "data": { "id": "alice" } } }
+  ],
+  "halted_at": {
+    "index": 1,
+    "operation": "delete_user",
+    "result": {
+      "success": false,
+      "error": {
+        "code": "VALIDATION_SINGLE_CALL_REQUIRED",
+        "message": "Operation 'delete_user' requires a standalone call"
+      }
+    }
+  },
+  "pending_operations": [
+    { "index": 2, "operation": "send_notification", "params": { "user_id": "alice", "message": "Account deleted" } }
+  ],
+  "summary": { "total": 3, "succeeded": 1, "failed": 0, "halted": 1, "pending": 1 }
+}
+```
+
 #### 7.5.3 Continuation After Confirmation
 
-To continue after the user confirms, submit a new batch starting from the halted operation with the confirmation token:
+Clients MUST use `halted_at.result.error.code` to select the continuation. Preserve the original parameters and skip all previously completed operations.
+
+**`CONFIRMATION_REQUIRED`**
+
+After the user confirms, submit a new batch starting with the halted operation and its confirmation token, followed by the pending operations.
 
 ```json
 {
@@ -820,7 +857,27 @@ To continue after the user confirms, submit a new batch starting from the halted
 }
 ```
 
-Clients MAY use the `pending_operations` array from the halted response to construct the continuation batch.
+**`VALIDATION_SINGLE_CALL_REQUIRED`**
+
+1. Look up the original operation at `operations[halted_at.index]`. Send it as a standalone `operation` call so the host can approve it. Retrying it in `operations`, even as a one-item batch, would halt again.
+2. Wait for the standalone call to succeed. If approval is denied or the call fails, stop the continuation.
+3. If any operations remain, submit only the entries after `halted_at.index` in a new batch, in their original order. Clients using `pending_operations` should omit the response-only `index` from each entry. If the list is empty, the sequence is complete.
+
+In the example, the client first sends `delete_user` for host approval.
+
+```json
+{ "operation": "delete_user", "params": { "user_id": "alice" } }
+```
+
+After it succeeds, only `send_notification` remains in the batch.
+
+```json
+{
+  "operations": [
+    { "operation": "send_notification", "params": { "user_id": "alice", "message": "Account deleted" } }
+  ]
+}
+```
 
 #### 7.5.4 Alternative: Skip and Continue (MAY)
 
@@ -836,7 +893,19 @@ Adapters MAY implement skip-and-continue behavior, where the gated operation is 
   "data": null,
   "results": [
     { "index": 0, "operation": "update_user", "result": { "success": true, "data": { "id": "alice" } } },
-    { "index": 1, "operation": "delete_user", "result": { "success": false, "error": { "code": "CONFIRMATION_REQUIRED", ... } }, "status": "pending_confirmation" },
+    {
+      "index": 1,
+      "operation": "delete_user",
+      "result": {
+        "success": false,
+        "error": {
+          "code": "CONFIRMATION_REQUIRED",
+          "message": "This operation requires confirmation",
+          "details": { "confirmation_token": "conf_abc123" }
+        }
+      },
+      "status": "pending_confirmation"
+    },
     { "index": 2, "operation": "send_notification", "result": { "success": true, "data": {} } }
   ],
   "summary": { "total": 3, "succeeded": 2, "failed": 0, "pending_confirmation": 1 }
@@ -849,13 +918,19 @@ Adapters MAY implement skip-and-continue behavior, where the gated operation is 
 
 For batch processing purposes:
 
-- `CONFIRMATION_REQUIRED` is NOT a failure — it is a halting condition
+- Neither `CONFIRMATION_REQUIRED` nor `VALIDATION_SINGLE_CALL_REQUIRED` increments `summary.failed`
 - The batch overall `success` is `true` (batch processing succeeded; an operation requires confirmation)
 - Halted batches include `halted_at` and `pending_operations` for continuation
-- The `summary.halted` count indicates operations that triggered halting
-- The `summary.pending` count indicates operations that did not execute
+- A halt counts exactly once in `summary.halted`. The gated operation appears only in `halted_at`
+- `summary.pending` counts only the operations after the gated operation. A halt on the last operation leaves `pending_operations` empty and `summary.pending` zero
 
 See [Confirmation Token Specification](./security/confirmation-tokens.md) for token lifecycle details and [CONFIRMATION_REQUIRED Error Code](./error-codes.md#54-confirmation_required) for the complete response format.
+
+### 7.6 Batch Progress
+
+When emitting [MCP progress notifications](./mcp-integration.md#56-batch-progress) for a batch of N operations, adapters SHOULD set `total = N` and report the number of completed operations, including individual failures. For the same progress token, each `progress` value MUST strictly increase across the batch. Never reset the counter when a new operation starts.
+
+For example, a three-operation batch can report `1/3`, `2/3`, then `3/3`. If it halts before the second operation, progress stops at `1/3`. The standalone call and any continuation batch are separate requests.
 
 ---
 

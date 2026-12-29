@@ -1,0 +1,20 @@
+{
+  "schema": "../../schemas/operation-input.schema.json",
+  "tests": [
+    {
+      "description": "standalone continuation of the gated operation",
+      "data": { "operation": "delete_user", "params": { "user_id": "alice" } },
+      "valid": true
+    },
+    {
+      "description": "an operation parameter named operations remains valid inside params",
+      "data": { "operation": "list_items", "params": { "operations": ["create_item"] } },
+      "valid": true
+    },
+    {
+      "description": "REJECT: ambiguous request must also fail single-call validation",
+      "data": { "operation": "get_item", "operations": [{ "operation": "get_item" }] },
+      "valid": false
+    }
+  ]
+}

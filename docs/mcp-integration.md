@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -444,12 +444,17 @@ MCP-AQL errors are returned as `CallToolResult` content, not as MCP JSON-RPC err
 - `NOT_FOUND_OPERATION` - Operation doesn't exist; agent can use introspect
 - `VALIDATION_MISSING_PARAM` - Missing parameter; agent can add parameter
 - `VALIDATION_INVALID_TYPE` - Wrong type; agent can fix type
+- `VALIDATION_AMBIGUOUS_REQUEST` - Choose a single call or a batch
+- `VALIDATION_BATCH_NOT_ALLOWED` - Send individual calls to this endpoint
+- `VALIDATION_BATCH_SIZE` - Send a nonempty batch within the advertised limit
 - `PERMISSION_DENIED` - Access denied; agent can inform user or try alternative
 - `RATE_LIMIT_EXCEEDED` - Rate limited; agent can wait and retry
 - `CONFIRMATION_REQUIRED` - Needs confirmation; agent can request user confirmation
 
+Both [batch halt variants](./operations.md#752-batch-halting-recommended) return `success: true` and map to `isError: false`. Clients inspect `halted_at.result.error.code` to distinguish token confirmation from `VALIDATION_SINGLE_CALL_REQUIRED`.
+
 **Unrecoverable errors** (`isError: true`):
-- Schema validation failures before dispatch
+- MCP request schema failures that prevent dispatch
 - Unknown operations with no recovery path
 - Internal server errors
 - Transport failures
@@ -474,6 +479,10 @@ function toCallToolResult(response: OperationResult): CallToolResult {
     "VALIDATION_MISSING_PARAM",
     "VALIDATION_INVALID_TYPE",
     "VALIDATION_INVALID_VALUE",
+    "VALIDATION_AMBIGUOUS_REQUEST",
+    "VALIDATION_BATCH_NOT_ALLOWED",
+    "VALIDATION_BATCH_SIZE",
+    "BATCH_VALIDATION_ERROR", // Legacy empty-batch response
     "PERMISSION_DENIED",
     "RATE_LIMIT_EXCEEDED",
     "RATE_LIMIT_QUOTA_PAUSE",
@@ -602,6 +611,12 @@ READ, CREATE, UPDATE, and DELETE operations MAY emit progress notifications for 
 - Large search queries (READ)
 - Batch updates (UPDATE)
 - Bulk deletions (DELETE)
+
+### 5.6 Batch Progress
+
+Use the request's `progressToken` for the [entire batch](./operations.md#76-batch-progress). For N operations, adapters SHOULD keep `total` fixed at N. The [MCP progress specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/progress) requires each notification for that token to increase `progress` strictly. Forwarding per-operation percentages that reset at the next operation violates this rule.
+
+For finer updates, add the fraction of the current operation completed to the count of completed operations. For example, halfway through the second operation, report `progress: 1.5`. Suppress any update that would repeat or decrease the last value.
 
 ---
 

@@ -10,6 +10,7 @@
       "description": "The operation name to execute (snake_case)",
       "pattern": "^[a-z][a-z0-9_]*$"
     },
+    "operations": false,
     "params": {
       "type": "object",
       "description": "Operation parameters (adapter-specific)",

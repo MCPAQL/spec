@@ -475,11 +475,21 @@
 
     "ProtocolCapabilities": {
       "type": "object",
-      "description": "Feature flags for optional protocol capabilities",
+      "description": "Optional protocol feature flags and limits",
       "properties": {
         "batch": {
           "type": "boolean",
           "description": "Supports batch operations"
+        },
+        "batch_max_operations": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum number of operations allowed in one batch, inclusive"
+        },
+        "batch_excluded_endpoints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EndpointFamily" },
+          "description": "Exposed endpoint family names that accept only single calls"
         },
         "field_selection": {
           "type": "boolean",
@@ -704,7 +714,9 @@
           "conformance": "level-1",
           "mode": "semantic",
           "capabilities": {
-            "batch": false,
+            "batch": true,
+            "batch_max_operations": 25,
+            "batch_excluded_endpoints": ["manage"],
             "field_selection": true,
             "aggregations": true,
             "computed_fields": true,

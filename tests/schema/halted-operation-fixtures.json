@@ -1,0 +1,67 @@
+{
+  "schema": "../../schemas/batch-operation.schema.json",
+  "ref": "#/$defs/HaltedOperation",
+  "tests": [
+    {
+      "description": "host approval permits context without issuing a token",
+      "data": {
+        "index": 1,
+        "operation": "delete_user",
+        "result": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_SINGLE_CALL_REQUIRED",
+            "message": "Call 'delete_user' separately",
+            "details": { "danger_level": "destructive" }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: pre-flight halt with a confirmation token",
+      "data": {
+        "index": 1,
+        "operation": "delete_user",
+        "result": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_SINGLE_CALL_REQUIRED",
+            "message": "Call 'delete_user' separately",
+            "details": { "confirmation_token": "conf_abc123" }
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: token-based halt without a token",
+      "data": {
+        "index": 1,
+        "operation": "delete_user",
+        "result": {
+          "success": false,
+          "error": { "code": "CONFIRMATION_REQUIRED", "message": "This operation requires confirmation" }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: batch-level validation error as a halt reason",
+      "data": {
+        "index": 1,
+        "operation": "delete_user",
+        "result": {
+          "success": false,
+          "error": { "code": "VALIDATION_BATCH_NOT_ALLOWED", "message": "Endpoint does not accept batches" }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a halted operation cannot have a success result",
+      "data": { "index": 1, "operation": "delete_user", "result": { "success": true, "data": null } },
+      "valid": false
+    }
+  ]
+}

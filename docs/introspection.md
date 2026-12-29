@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 > **Document Status:** This document is **informative**. For normative requirements, see [MCP-AQL Specification v1.0.0](./versions/v1.0.0-draft.md).
 
@@ -345,7 +345,9 @@ interface TypeDetails extends TypeInfo {
       "conformance": "level-1",
       "mode": "semantic",
       "capabilities": {
-        "batch": false,
+        "batch": true,
+        "batch_max_operations": 25,
+        "batch_excluded_endpoints": ["operate"],
         "field_selection": true,
         "warnings": true
       }
@@ -451,18 +453,20 @@ The `_protocol` object in operations list responses provides version and capabil
 | `version` | string | MUST | MCP-AQL spec version (semver format) |
 | `conformance` | string | SHOULD | Conformance level ("level-1", "level-2") |
 | `mode` | string | SHOULD | Endpoint mode ("semantic", "single", "all") |
-| `capabilities` | object | MAY | Feature flags for optional capabilities |
+| `capabilities` | object | MAY | Optional feature flags and limits |
 
 `"semantic"` is the preferred mode value for both the standard CRUDE profile
 and alternate semantic-endpoint profiles. Earlier drafts may have described the
 standard profile as `"crude"`, but current introspection metadata SHOULD report
 `"semantic"`.
 
-**Capabilities flags:**
+**Protocol capabilities**
 
 | Capability | Description |
 |------------|-------------|
-| `batch` | Supports batch operations |
+| `batch` | Boolean indicating support for batch operations |
+| `batch_max_operations` | Positive integer giving the maximum number of operations in one batch, inclusive |
+| `batch_excluded_endpoints` | Array of endpoint family names that accept only single calls |
 | `field_selection` | Supports field selection in responses |
 | `aggregations` | Supports server-side aggregation controls |
 | `computed_fields` | Exposes adapter-declared computed fields |
@@ -471,6 +475,10 @@ standard profile as `"crude"`, but current introspection metadata SHOULD report
 | `warnings` | Includes warnings array in responses |
 | `confirmation` | Supports confirmation token flow |
 | `dangerous_operations` | Has danger level classification |
+
+Both batch restrictions are optional. When `batch` is true, clients SHOULD limit each batch to `batch_max_operations` if present and send standalone calls to endpoints listed in `batch_excluded_endpoints`. Use the exposed `endpoint` names from the operations list. In the example above, the EXECUTE operation uses `operate`. A standard CRUDE adapter might advertise `["execute"]` instead.
+
+Omission means the adapter has not advertised that restriction. Clients should still handle [batch validation errors](./error-codes.md#412-batch-validation) and [operation-specific approval](./operations.md#75-confirmation-gated-batch-operations).
 
 Clients can use protocol metadata to:
 - Adapt behavior to protocol version

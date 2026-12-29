@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft (MVP)
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -46,8 +46,8 @@ Structured error codes address several challenges with string-based error messag
 This specification covers the Minimum Viable Product error codes:
 
 **Included:**
-- 8 essential error codes (MVP)
-- 7 Phase 1 robustness error codes
+- MVP error codes, including batch validation
+- Phase 1 robustness error codes
 - Basic error response structure
 - HTTP status code mapping
 - Generator error code category reference
@@ -181,8 +181,6 @@ CATEGORY_SPECIFIC_CONDITION
 
 ### 4.1 Error Code Registry
 
-The MVP includes 8 essential error codes:
-
 | Code | Category | Description |
 |------|----------|-------------|
 | `VALIDATION_MISSING_PARAM` | Validation | Required parameter not provided |
@@ -190,6 +188,10 @@ The MVP includes 8 essential error codes:
 | `VALIDATION_UNKNOWN_PARAM` | Validation | Request contains parameter not defined in operation schema |
 | `VALIDATION_INVALID_ENCODING` | Validation | Request contains invalid character encoding |
 | `VALIDATION_PAYLOAD_TOO_LARGE` | Validation | Request or response exceeds size limits |
+| `VALIDATION_SINGLE_CALL_REQUIRED` | Validation | Batch halted before an operation that requires its own call for host approval |
+| `VALIDATION_BATCH_NOT_ALLOWED` | Validation | The target endpoint does not accept batches |
+| `VALIDATION_BATCH_SIZE` | Validation | Batch is empty or exceeds the advertised operation limit |
+| `VALIDATION_AMBIGUOUS_REQUEST` | Validation | Request contains both `operation` and `operations` at the top level |
 | `NOT_FOUND_OPERATION` | Not Found | Requested operation does not exist |
 | `NOT_FOUND_RESOURCE` | Not Found | Target resource not found (HTTP 404) |
 | `PERMISSION_DENIED` | Permission | Access denied (HTTP 401/403) |
@@ -547,6 +549,20 @@ When multiple unknown parameters are detected, adapters SHOULD either:
 ```
 
 **Reference:** This specification (MVP error code); [RFC 9110 Section 15.6](https://www.rfc-editor.org/rfc/rfc9110#section-15.6) (HTTP 5xx)
+
+### 4.12 Batch Validation
+
+Adapters reject the following requests before executing any operation. They return `success: false` with the code in `error.code`.
+
+| Code | Example message | Client recovery |
+|------|-----------------|-----------------|
+| `VALIDATION_AMBIGUOUS_REQUEST` | Supply exactly one of 'operation' or 'operations' | Choose the single-call or batch request format. |
+| `VALIDATION_BATCH_NOT_ALLOWED` | Endpoint 'EXECUTE' does not accept batches | Send each operation as a separate call. |
+| `VALIDATION_BATCH_SIZE` | Batch must contain at least one operation | Omit empty batches and split oversized batches at the advertised limit. |
+
+Clients can discover limits and excluded endpoints through [protocol metadata](./introspection.md#411-protocol-metadata). Earlier schema examples used `BATCH_VALIDATION_ERROR` for an empty batch. Clients MAY recognize that legacy spelling for this case. Adapters SHOULD emit `VALIDATION_BATCH_SIZE`.
+
+`VALIDATION_SINGLE_CALL_REQUIRED` signals a [pre-flight halt](./operations.md#752-batch-halting-recommended). The batch returns `success: true` and places the code in `halted_at.result.error.code` without a confirmation token. A typical message is “Operation 'delete_user' requires a standalone call.” The client sends that operation on its own, then [resumes with the remaining operations](./operations.md#753-continuation-after-confirmation) after it succeeds.
 
 ---
 
@@ -1161,7 +1177,7 @@ error_mapping:
 
 ### 8.4 Error Aggregation
 
-For batch operations, errors may be aggregated:
+A future extension could aggregate errors. The current [batch response](./operations.md#72-batch-response-format) reports individual failures in `results` and keeps the batch-level `success` true.
 
 ```json
 {
