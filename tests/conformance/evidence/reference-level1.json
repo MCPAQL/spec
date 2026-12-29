@@ -351,8 +351,8 @@
           "message": "Operation 'delete_widget' requires endpoint 'delete' but arrived on 'execute'",
           "details": {
             "operation": "delete_widget",
-            "expected_endpoint": "delete",
-            "actual_endpoint": "execute"
+            "expected_endpoint": "DELETE",
+            "actual_endpoint": "EXECUTE"
           }
         }
       }

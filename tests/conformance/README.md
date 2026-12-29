@@ -93,7 +93,8 @@ node scripts/run-conformance-tests.mjs report conformance-report.json --format m
 
 ## Reference Fixtures
 
-- `reference-level1.json` - rejects `delete_widget` through `execute` with no EXECUTE operation in the catalog
+- `reference-level1.json` - accepts uppercase CRUDE error details for `delete_widget` through
+  `execute` with no EXECUTE operation in the catalog
 - `reference-level2.json` - passing Level 2 evidence with an alternate profile, batch,
   field selection, constraints, and semantic checks
 - `reference-semantic-warn.json` - demonstrates the Tier 1 fail / Tier 2 pass
@@ -102,3 +103,5 @@ node scripts/run-conformance-tests.mjs report conformance-report.json --format m
 - `endpoint-binding-unknown.json` - rejects evidence targeting the unknown family `nonsense`
 - `endpoint-binding-unexposed.json` - rejects evidence targeting `execute` outside the active profile
 - `endpoint-binding-handler.json` - fails because the handler ran once
+- `endpoint-binding-expected-case.json` - rejects `DELETE` for the `widgets` profile's expected family `delete`
+- `endpoint-binding-actual-case.json` - rejects `EXECUTE` for the `widgets` profile's receiving family `execute`

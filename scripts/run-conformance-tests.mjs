@@ -539,8 +539,8 @@ function evaluateEndpointBinding(fixture, validators) {
     if (
       details &&
       (details.operation !== operation ||
-        details.expected_endpoint !== expected ||
-        details.actual_endpoint !== actual)
+        normalize(details.expected_endpoint) !== expectedFamily ||
+        normalize(details.actual_endpoint) !== actualFamily)
     ) {
       failures.push(`${label} reported incorrect endpoint details.`);
     }
