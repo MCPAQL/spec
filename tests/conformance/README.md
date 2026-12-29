@@ -13,6 +13,7 @@ pieces needed to evaluate conformance claims:
 - `introspect` list/detail responses
 - accepted parameter sets for each documented operation
 - representative success and failure responses
+- wrong-endpoint responses, handler calls, and side effects
 - round-trip and update-preservation examples
 - optional Level 2 evidence such as batch responses, constraint metadata, and
   semantic-discoverability cases
@@ -26,12 +27,45 @@ Fixtures live in `tests/conformance/evidence/` and are plain JSON files. Each
 fixture declares:
 
 - implementation metadata
-- expected level and exit code
+- expected level, exit code, and optional `expected_categories` mapping from category name to result
 - introspection evidence
 - parameter-handling evidence
 - error-quality evidence
 - round-trip evidence
 - optional Level 2 feature, constraint, and semantic-evaluation evidence
+
+## Endpoint Binding
+
+For [Endpoint Binding](../../docs/conformance-testing.md#36-endpoint-binding-tests-must-pass),
+record at least one `endpoint_binding_tests` case in semantic mode. Call a known
+`operation` with valid parameters through a different exposed family. Record
+the receiving family in `actual_endpoint` (for example, `execute`). The runner
+looks up the expected family in
+`introspection.operations_list.data.operations`.
+
+Use these top-level fixture fields to describe the [active profile](../../docs/endpoint-modes.md#3-configuration).
+
+- `endpoint_modes: ["semantic"]` defaults to CRUDE. Its five families are
+  `create`, `read`, `update`, `delete`, and `execute`, even when the catalog has no
+  operations assigned to one of them. The legacy `"crude"` label still works.
+  `"all"` exposes both semantic and single modes. Only `["single"]` skips the test.
+- `endpoint_profile` names the active profile. Use `"crude"` for the standard
+  profile or an adapter-defined name for an alternate profile. CRUDE family
+  comparisons ignore case. Alternate profiles use exact family names.
+- `exposed_endpoints` lists the complete set of exposed semantic family names.
+  When present, this list controls which families the test can use. For example,
+  `"endpoint_profile": "widgets"` with `"exposed_endpoints": ["read", "publish"]`
+  allows `publish` even if only `read` appears in the catalog.
+
+Without an explicit list, an alternate profile can use only families found in
+the catalog. The runner also uses this fallback for unnamed semantic profiles
+with non-CRUDE family names. Name the profile or supply the list when an
+alternate profile uses only a subset of CRUDE names.
+
+Capture the `response` with `success: false` and error code
+`VALIDATION_ENDPOINT_MISMATCH`. Record `handler_calls` from handler instrumentation
+and `side_effects` from observed changes such as writes, queued jobs, or upstream
+requests. Both counts must be zero.
 
 ## Running
 
@@ -59,10 +93,15 @@ node scripts/run-conformance-tests.mjs report conformance-report.json --format m
 
 ## Reference Fixtures
 
-- `reference-level1.json` - minimal passing Level 1 evidence
-- `reference-level2.json` - passing Level 2 evidence with batch, field
-  selection, constraints, and semantic checks
+- `reference-level1.json` - accepts uppercase CRUDE error details for `delete_widget` through
+  `execute` with no EXECUTE operation in the catalog
+- `reference-level2.json` - passing Level 2 evidence with an alternate profile, batch,
+  field selection, constraints, and semantic checks
 - `reference-semantic-warn.json` - demonstrates the Tier 1 fail / Tier 2 pass
   warning path from issue `#56`
-- `reference-failure.json` - demonstrates a genuine MUST-level conformance
-  failure
+- `reference-failure.json` - includes a handler invocation despite a correct mismatch error
+- `endpoint-binding-unknown.json` - rejects evidence targeting the unknown family `nonsense`
+- `endpoint-binding-unexposed.json` - rejects evidence targeting `execute` outside the active profile
+- `endpoint-binding-handler.json` - fails because the handler ran once
+- `endpoint-binding-expected-case.json` - rejects `DELETE` for the `widgets` profile's expected family `delete`
+- `endpoint-binding-actual-case.json` - rejects `EXECUTE` for the `widgets` profile's receiving family `execute`

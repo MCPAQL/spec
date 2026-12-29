@@ -1,0 +1,47 @@
+{
+  "implementation": "endpoint-binding-expected-case",
+  "version": "1.0.0",
+  "spec_version": "1.0.0-draft",
+  "expected_level": 1,
+  "expected_exit_code": 1,
+  "expected_categories": { "Endpoint Binding": "FAIL" },
+  "endpoint_modes": ["semantic"],
+  "endpoint_profile": "widgets",
+  "exposed_endpoints": ["delete", "execute"],
+  "introspection": {
+    "operations_list": {
+      "success": true,
+      "data": {
+        "operations": [
+          {
+            "name": "delete_widget",
+            "semantic_category": "DELETE",
+            "endpoint": "delete",
+            "description": "Delete a widget."
+          }
+        ]
+      }
+    },
+    "types_list": { "success": true, "data": { "types": [] } }
+  },
+  "endpoint_binding_tests": [
+    {
+      "operation": "delete_widget",
+      "actual_endpoint": "execute",
+      "handler_calls": 0,
+      "side_effects": 0,
+      "response": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'delete_widget' requires endpoint 'delete' but arrived on 'execute'",
+          "details": {
+            "operation": "delete_widget",
+            "expected_endpoint": "DELETE",
+            "actual_endpoint": "execute"
+          }
+        }
+      }
+    }
+  ]
+}

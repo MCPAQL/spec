@@ -186,6 +186,7 @@ CATEGORY_SPECIFIC_CONDITION
 | `VALIDATION_MISSING_PARAM` | Validation | Required parameter not provided |
 | `VALIDATION_INVALID_TYPE` | Validation | Parameter has wrong type |
 | `VALIDATION_UNKNOWN_PARAM` | Validation | Request contains parameter not defined in operation schema |
+| [`VALIDATION_ENDPOINT_MISMATCH`](#414-validation_endpoint_mismatch) | Validation | Known operation invoked through the wrong endpoint family |
 | `VALIDATION_INVALID_ENCODING` | Validation | Request contains invalid character encoding |
 | `VALIDATION_PAYLOAD_TOO_LARGE` | Validation | Request or response exceeds size limits |
 | `VALIDATION_SINGLE_CALL_REQUIRED` | Validation | Batch halted before an operation that requires its own call for host approval |
@@ -581,6 +582,45 @@ When an operation previously available to the caller in this session is absent a
 ```
 
 See [MCP-AQL Specification Section 7.4](./versions/v1.0.0-draft.md#74-dynamic-operation-sets) for in-flight calls and the distinction between invocation and introspection.
+
+### 4.14 VALIDATION_ENDPOINT_MISMATCH
+
+**When used:** A known operation arrives on a semantic endpoint other than its assigned family. The adapter MUST reject the call before dispatch and MUST NOT execute the operation.
+
+**Message format:** `Operation '{operation}' requires endpoint '{expected_endpoint}' but arrived on '{actual_endpoint}'`
+
+**Details:**
+
+```typescript
+{
+  operation: string;          // Requested operation name
+  expected_endpoint: string;  // Family assigned by the server
+  actual_endpoint: string;    // Family that received the call
+}
+```
+
+Use the exposed family names from the active profile. For example, an alternate profile might assign a CREATE operation to `manage`.
+
+**Example:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ENDPOINT_MISMATCH",
+    "message": "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'",
+    "details": {
+      "operation": "create_item",
+      "expected_endpoint": "CREATE",
+      "actual_endpoint": "DELETE"
+    }
+  }
+}
+```
+
+**HTTP Status Mapping:** This error SHOULD map to HTTP 400 (Bad Request) or 422 (Unprocessable Entity).
+
+See [Operation Routing](./versions/v1.0.0-draft.md#62-operation-routing) and [Endpoint Routing Enforcement](./operations.md#63-endpoint-routing-enforcement).
 
 ---
 
@@ -1062,6 +1102,7 @@ The runtime maps HTTP status codes to MCP-AQL error codes:
 | 400 | `VALIDATION_INVALID_TYPE` | Bad request (default for validation errors) |
 | 400 | `VALIDATION_MISSING_PARAM` | Bad request (missing required parameter) |
 | 400 | `VALIDATION_UNKNOWN_PARAM` | Bad request (unknown parameter) |
+| 400, 422 | `VALIDATION_ENDPOINT_MISMATCH` | Operation sent to the wrong endpoint family |
 | 401 | `PERMISSION_DENIED` | Authentication required |
 | 403 | `PERMISSION_DENIED` | Forbidden |
 | 404 | `NOT_FOUND_RESOURCE` | Not found |

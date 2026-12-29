@@ -4,7 +4,10 @@
   "spec_version": "1.0.0-draft",
   "expected_level": 2,
   "expected_exit_code": 0,
-  "endpoint_modes": ["crude", "single"],
+  "expected_categories": { "Endpoint Binding": "PASS", "Level 2 Features": "PASS" },
+  "endpoint_modes": ["semantic", "single"],
+  "endpoint_profile": "widgets",
+  "exposed_endpoints": ["read", "update", "delete", "publish"],
   "capabilities": {
     "field_selection": true,
     "batch_operations": true
@@ -245,6 +248,26 @@
       }
     ]
   },
+  "endpoint_binding_tests": [
+    {
+      "operation": "update_widget",
+      "actual_endpoint": "publish",
+      "handler_calls": 0,
+      "side_effects": 0,
+      "response": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'update_widget' requires endpoint 'update' but arrived on 'publish'",
+          "details": {
+            "operation": "update_widget",
+            "expected_endpoint": "update",
+            "actual_endpoint": "publish"
+          }
+        }
+      }
+    }
+  ],
   "error_tests": [
     {
       "name": "unknown-page-size",

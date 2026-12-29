@@ -4,6 +4,7 @@
   "spec_version": "1.0.0-draft",
   "expected_level": 1,
   "expected_exit_code": 1,
+  "expected_categories": { "Endpoint Binding": "FAIL" },
   "endpoint_modes": ["crude"],
   "capabilities": {
     "field_selection": false,
@@ -72,6 +73,26 @@
     "unknown_parameter": [],
     "optional_defaults": []
   },
+  "endpoint_binding_tests": [
+    {
+      "operation": "get_widget",
+      "actual_endpoint": "CREATE",
+      "handler_calls": 1,
+      "side_effects": 0,
+      "response": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'get_widget' requires endpoint 'READ' but arrived on 'CREATE'",
+          "details": {
+            "operation": "get_widget",
+            "expected_endpoint": "READ",
+            "actual_endpoint": "CREATE"
+          }
+        }
+      }
+    }
+  ],
   "error_tests": [
     {
       "name": "leaky-error",

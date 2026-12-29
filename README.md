@@ -12,6 +12,13 @@
 
 MCP-AQL is a protocol specification that consolidates multiple MCP (Model Context Protocol) tools into semantic endpoint families, providing approximately **96% token reduction** while maintaining full functionality. It enables structured communication between AI models and context-providing services through a unified query language.
 
+> [!IMPORTANT]
+> **Server-side invariants**
+>
+> - **Each endpoint is a security boundary.** A server MUST reject any operation invoked via the wrong endpoint and MUST NOT execute it. See [endpoint binding](docs/versions/v1.0.0-draft.md#62-operation-routing).
+> - The server MUST classify each operation by its effect and publish its category and endpoint through `introspect`.
+> - The server MUST validate required parameters before dispatch and return either `{ success: true, data }` or `{ success: false, error }`.
+
 ## Preliminary Draft Positioning
 
 The current publication target is a **preliminary public draft** of MCP-AQL.
@@ -137,7 +144,8 @@ Implementations claiming MCP-AQL conformance MUST:
 1. Implement the `introspect` operation for runtime discovery
 2. Use semantic endpoint mode or single endpoint mode
 3. Return discriminated union responses (`{ success, data }` or `{ success, error }`)
-4. Document supported operations via introspection
+4. Document each operation's semantic category and endpoint via introspection
+5. Enforce [Endpoint Binding](docs/conformance-testing.md#36-endpoint-binding-tests-must-pass) in semantic endpoint mode
 
 Implementations SHOULD also pass the conformance test suite in [tests/](tests/).
 

@@ -81,7 +81,7 @@ These operations add new data without removing or overwriting existing content.
 Quick start examples:
 { operation: "[example_op]", params: { [example_params] } }
 
-Discover required parameters:
+Discover required parameters via mcp_aql_read:
 { operation: "introspect", params: { query: "operations", name: "[operation_name]" } }
 ```
 
@@ -117,7 +117,7 @@ These operations modify existing data, potentially overwriting previous values.
 Quick start example:
 { operation: "[example_op]", params: { [example_params] } }
 
-Discover required parameters:
+Discover required parameters via mcp_aql_read:
 { operation: "introspect", params: { query: "operations", name: "[operation_name]" } }
 ```
 
@@ -134,7 +134,7 @@ These operations remove data. Use with caution.
 Quick start examples:
 { operation: "[example_op]", params: { [example_params] } }
 
-Discover required parameters:
+Discover required parameters via mcp_aql_read:
 { operation: "introspect", params: { query: "operations", name: "[operation_name]" } }
 ```
 
@@ -152,7 +152,7 @@ IMPORTANT: Execute operations are potentially destructive and non-idempotent.
 Quick start examples:
 { operation: "[example_op]", params: { [example_params] } }
 
-Discover required parameters:
+Discover required parameters via mcp_aql_read:
 { operation: "introspect", params: { query: "operations", name: "[operation_name]" } }
 ```
 
@@ -172,7 +172,7 @@ Supported operations: [operation_list]
 Quick start example:
 { operation: "[example_op]", params: { [example_params] } }
 
-Discover all operations and parameters:
+Discover all operations and parameters via [introspection_tool]:
 { operation: "introspect", params: { query: "operations" } }
 ```
 
@@ -232,6 +232,9 @@ Implementations SHOULD use these standard tool names:
 | `mcp_aql_update` | UPDATE operations |
 | `mcp_aql_delete` | DELETE operations |
 | `mcp_aql_execute` | EXECUTE operations |
+
+> [!WARNING]
+> **Do NOT dispatch by operation name alone.** The endpoint the call arrived on MUST be validated against the operation's category before execution. In any semantic profile, the server MUST [reject a mismatched call](./operations.md#63-endpoint-routing-enforcement) without invoking the handler.
 
 **Alternative Semantic Endpoint Profiles:**
 
@@ -428,7 +431,7 @@ In semantic endpoint mode, each exposed endpoint family MAY have a schema that e
 ```
 
 This approach:
-- Prevents clients from sending operations to wrong endpoints
+- Helps clients choose the right endpoint but cannot replace server-side validation
 - Provides endpoint-specific autocompletion
 - Increases token cost proportionally to operation count
 
@@ -456,6 +459,7 @@ MCP-AQL errors are returned as `CallToolResult` content, not as MCP JSON-RPC err
 - `NOT_FOUND_OPERATION_REMOVED` - Previously available operation. Refresh the cached catalog before choosing another operation.
 - `VALIDATION_MISSING_PARAM` - Missing parameter; agent can add parameter
 - `VALIDATION_INVALID_TYPE` - Wrong type; agent can fix type
+- [`VALIDATION_ENDPOINT_MISMATCH`](./error-codes.md#414-validation_endpoint_mismatch) - Check the operation's endpoint via introspection before retrying
 - `VALIDATION_AMBIGUOUS_REQUEST` - Choose a single call or a batch
 - `VALIDATION_BATCH_NOT_ALLOWED` - Send individual calls to this endpoint
 - `VALIDATION_BATCH_SIZE` - Send a nonempty batch within the advertised limit
@@ -491,6 +495,7 @@ function toCallToolResult(response: OperationResult): CallToolResult {
     "NOT_FOUND_OPERATION_REMOVED",
     "VALIDATION_MISSING_PARAM",
     "VALIDATION_INVALID_TYPE",
+    "VALIDATION_ENDPOINT_MISMATCH",
     "VALIDATION_INVALID_VALUE",
     "VALIDATION_AMBIGUOUS_REQUEST",
     "VALIDATION_BATCH_NOT_ALLOWED",

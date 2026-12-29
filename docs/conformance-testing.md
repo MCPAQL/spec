@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 > **Document Status:** This document is an **informative conformance framework specification** aligned to the normative protocol requirements in `docs/versions/v1.0.0-draft.md`.
 >
 > **Implementation Status:** This repository now includes a fixture-driven prototype runner in `scripts/run-conformance-tests.mjs` plus reference evidence bundles under `tests/conformance/`. A future packaged `mcpaql-conformance` tool may add live adapter execution on top of this baseline.
@@ -69,7 +69,7 @@ Level 1 conformance establishes the minimum viable MCP-AQL implementation.
 |-------------|-------------|
 | Introspect (operations) | `introspect` operation with `query: "operations"` implemented |
 | Introspect (types) | `introspect` operation with `query: "types"` implemented |
-| Endpoint routing | Operations routed to the correct documented semantic endpoint family in semantic endpoint mode |
+| Endpoint routing | [Endpoint Binding](#36-endpoint-binding-tests-must-pass) prevents execution through any semantic endpoint other than the documented family |
 | Response format | Discriminated union responses (`{ success, data }` or `{ success, error }`) |
 | Error handling | Structured error responses with code and message |
 | Parameter naming | snake_case parameter naming convention |
@@ -79,6 +79,7 @@ Level 1 conformance establishes the minimum viable MCP-AQL implementation.
 - Parameter Handling (MUST PASS)
 - Error Quality (MUST PASS)
 - Round-Trip Integrity (MUST PASS)
+- Endpoint Binding (MUST PASS in semantic endpoint mode)
 
 ### 2.2 Level 2: Full Conformance
 
@@ -270,6 +271,27 @@ TEST: Append-Only Semantics
   WARN: Enforced but not documented
 ```
 
+### 3.6 Endpoint Binding Tests (MUST PASS)
+
+Verify [operation routing](./versions/v1.0.0-draft.md#62-operation-routing) in every semantic endpoint profile, including CRUDE. An error response alone cannot establish that the handler never ran.
+
+```
+TEST: Wrong-endpoint calls fail closed
+  1. Select a known operation and its assigned endpoint from introspection.
+  2. Prepare valid parameters and record the initial state and handler call count.
+  3. Invoke it through a different exposed endpoint, bypassing client-side checks.
+     For example, send delete_widget through mcp_aql_read.
+  4. Inspect the response, handler calls, state, and outbound requests.
+
+  PASS: success is false, error.code is VALIDATION_ENDPOINT_MISMATCH,
+        the handler was never called, and there were zero side effects.
+  FAIL: The operation succeeds, runs on any endpoint, or causes any side effect.
+  FAIL: The failure response omits the canonical code or reports the wrong binding.
+  SKIP: The implementation exposes only a single unified endpoint.
+```
+
+The [recommended error details](./error-codes.md#414-validation_endpoint_mismatch) identify the operation, its assigned family, and the receiving family. The [fixture runner](../tests/conformance/README.md) checks recorded evidence for this test.
+
 ---
 
 ## 4. Test Requirements
@@ -284,8 +306,9 @@ The following test categories MUST pass for Level 1 conformance:
 | Parameter Handling | 4 | Consistent behavior across operations |
 | Error Quality | 3 | Usable error messages |
 | Round-Trip Integrity | 2 | Data consistency guarantee |
+| Endpoint Binding | 1 | A client cannot bypass endpoint permissions by changing the tool name |
 
-**Total MUST PASS tests:** 13
+**Total MUST PASS tests:** 14 in semantic endpoint mode, 13 for single-only implementations.
 
 ### 4.2 SHOULD PASS Requirements
 
@@ -386,9 +409,9 @@ Implementations SHOULD generate conformance reports:
   "requestedLevel": 1,
   "conformanceLevel": 1,
   "summary": {
-    "total": 11,
-    "passed": 9,
-    "warned": 2,
+    "total": 14,
+    "passed": 14,
+    "warned": 0,
     "failed": 0,
     "skipped": 0
   },
@@ -442,7 +465,7 @@ node scripts/run-conformance-tests.mjs <command> [options]
 | Command | Description | Example |
 |---------|-------------|---------|
 | `test` | Run conformance tests against a fixture evidence bundle | `node scripts/run-conformance-tests.mjs test tests/conformance/evidence/reference-level2.json --level 2` |
-| `verify-fixtures` | Verify all repository reference fixtures against their expected exit codes | `node scripts/run-conformance-tests.mjs verify-fixtures` |
+| `verify-fixtures` | Verify all repository reference fixtures against their expected exit codes and category results | `node scripts/run-conformance-tests.mjs verify-fixtures` |
 | `report` | Generate formatted output from a JSON results file | `node scripts/run-conformance-tests.mjs report ./results.json --format markdown` |
 | `version` | Print tool version | `node scripts/run-conformance-tests.mjs version` |
 
@@ -492,7 +515,7 @@ node scripts/run-conformance-tests.mjs test \
 node scripts/run-conformance-tests.mjs test \
   tests/conformance/evidence/reference-level2.json \
   --level 2 \
-  --category "Introspection Fidelity"
+  --category "Endpoint Binding"
 ```
 
 **Tier 2 semantic evaluation:**

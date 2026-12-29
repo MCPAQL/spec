@@ -1058,7 +1058,7 @@ and **developer-friendly**.
 
 ## Related Documentation
 
-- [Overview](../reference/overview.md) - Architecture overview
-- [Operations](../reference/operations.md) - Complete operation reference
-- [Introspection](../reference/introspection.md) - Discovery system
-- [Design Decisions](../reference/design-decisions.md) - Design rationale
+- [Overview](../overview.md) - Architecture overview
+- [Operations](../operations.md) - Complete operation reference
+- [Introspection](../introspection.md) - Discovery system
+- [Design Decisions](../adr/index.md) - Design rationale

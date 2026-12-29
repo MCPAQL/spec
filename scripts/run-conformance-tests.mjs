@@ -454,6 +454,103 @@ function evaluateRoundTrip(fixture) {
   };
 }
 
+const CRUDE_FAMILIES = new Set(["create", "read", "update", "delete", "execute"]);
+
+function hasSemanticMode(modes) {
+  return modes.includes("semantic") || modes.includes("crude") || modes.includes("all");
+}
+
+function resolveEndpointProfile(fixture, bindings) {
+  const modes = fixture.endpoint_modes ?? [];
+  const { endpoint_profile: profile, exposed_endpoints: exposed } = fixture;
+  const names = exposed === undefined ? [...bindings.values()] : exposed;
+  if (!Array.isArray(names) || names.some((name) => typeof name !== "string" || !name.trim())) {
+    return null;
+  }
+
+  // Semantic mode defaults to CRUDE unless the evidence identifies an alternate profile.
+  const standardNames = names.every((name) => CRUDE_FAMILIES.has(name.toLowerCase()));
+  const crude = profile === undefined
+    ? modes.includes("crude") || (hasSemanticMode(modes) && standardNames)
+    : profile === "crude";
+  if (crude && !standardNames) return null;
+
+  const normalize = (name) => (crude && typeof name === "string" ? name.toLowerCase() : name);
+  // An explicit list is complete, even when the catalog only samples some of its families.
+  const families = crude && exposed === undefined ? CRUDE_FAMILIES : new Set(names.map(normalize));
+  return { families, normalize };
+}
+
+function evaluateEndpointBinding(fixture, validators) {
+  const category = (result, detail) => ({
+    name: "Endpoint Binding",
+    required: true,
+    result,
+    tests: [{ name: "Wrong-endpoint calls fail closed", result, detail }],
+  });
+
+  const modes = fixture.endpoint_modes ?? [];
+  if (modes.length === 1 && modes[0] === "single") {
+    return category("SKIP", "Only the unified endpoint is exposed.");
+  }
+  const cases = fixture.endpoint_binding_tests;
+  if (!Array.isArray(cases) || cases.length === 0) {
+    return category("FAIL", "Missing wrong-endpoint evidence.");
+  }
+
+  const operations = fixture.introspection?.operations_list?.data?.operations;
+  if (!Array.isArray(operations)) {
+    return category("FAIL", "Missing operation-to-endpoint assignments.");
+  }
+  const bindings = new Map(operations.map((op) => [op?.name, op?.endpoint]));
+  const profile = resolveEndpointProfile(fixture, bindings);
+  if (!profile) {
+    return category("FAIL", "Invalid endpoint families for the active profile.");
+  }
+  const { families, normalize } = profile;
+
+  const failures = [];
+  for (const testCase of cases) {
+    const { operation, actual_endpoint: actual, response } = testCase ?? {};
+    const expected = bindings.get(operation);
+    const expectedFamily = normalize(expected);
+    const actualFamily = normalize(actual);
+    const label = `${operation} via ${actual}`;
+    if (
+      !families.has(expectedFamily) ||
+      !families.has(actualFamily) ||
+      actualFamily === expectedFamily
+    ) {
+      failures.push(`${label} must target a different exposed family for a known operation.`);
+      continue;
+    }
+    if (testCase.handler_calls !== 0 || testCase.side_effects !== 0) {
+      failures.push(`${label} must show zero handler calls and zero side effects.`);
+    }
+    if (
+      !validators.validateOperationResult(response) ||
+      response.success !== false ||
+      response.error.code !== "VALIDATION_ENDPOINT_MISMATCH"
+    ) {
+      failures.push(`${label} did not return a VALIDATION_ENDPOINT_MISMATCH failure.`);
+      continue;
+    }
+    const details = response.error.details;
+    if (
+      details &&
+      (details.operation !== operation ||
+        normalize(details.expected_endpoint) !== expectedFamily ||
+        normalize(details.actual_endpoint) !== actualFamily)
+    ) {
+      failures.push(`${label} reported incorrect endpoint details.`);
+    }
+  }
+
+  return failures.length
+    ? category("FAIL", failures.join(" | "))
+    : category("PASS", "All mismatches were rejected without execution or side effects.");
+}
+
 function evaluateConstraintDocumentation(fixture) {
   const tests = [];
   const failures = [];
@@ -568,17 +665,16 @@ function evaluateSemantic(fixture, tier) {
 
 function evaluateLevel2Capabilities(fixture, validators) {
   const tests = [];
-  const endpointModes = fixture.endpoint_modes ?? [];
+  const modes = fixture.endpoint_modes ?? [];
+  const bothModes = hasSemanticMode(modes) && (modes.includes("single") || modes.includes("all"));
   const capabilities = fixture.capabilities ?? {};
 
   tests.push({
     name: "Both endpoint modes are documented",
-    result:
-      endpointModes.includes("crude") && endpointModes.includes("single") ? "PASS" : "FAIL",
-    detail:
-      endpointModes.includes("crude") && endpointModes.includes("single")
-        ? "The implementation advertises both CRUDE and single-endpoint modes."
-        : "Level 2 evidence must include both `crude` and `single` endpoint modes.",
+    result: bothModes ? "PASS" : "FAIL",
+    detail: bothModes
+      ? "The implementation advertises both semantic and single-endpoint modes."
+      : "Level 2 evidence must include both `semantic` and `single` endpoint modes.",
   });
 
   tests.push({
@@ -669,6 +765,7 @@ function evaluateFixture(fixture, requestedLevel, tier) {
     evaluateParameterHandling(fixture),
     evaluateErrorQuality(fixture, validators),
     evaluateRoundTrip(fixture),
+    evaluateEndpointBinding(fixture, validators),
   ];
 
   if (requestedLevel >= 2) {
@@ -803,17 +900,11 @@ function runTestCommand(fixturePath, options) {
     process.exit(3);
   }
   const fixture = loadJson(resolve(fixturePath));
-  const report = evaluateFixture(fixture, options.level, options.tier);
+  let report = evaluateFixture(fixture, options.level, options.tier);
 
   if (options.category) {
-    report.categories = report.categories.filter((category) => category.name === options.category);
-    const mustFailures = report.categories
-      .filter((category) => category.required)
-      .some((category) => category.result === "FAIL");
-    const shouldWarnings = report.categories
-      .filter((category) => !category.required)
-      .some((category) => category.result === "WARN" || category.result === "FAIL");
-    report.exitCode = mustFailures ? 1 : shouldWarnings ? 2 : 0;
+    const categories = report.categories.filter((category) => category.name === options.category);
+    report = summarize(categories, options.level, fixture);
   }
 
   const rendered = renderReport(report, options.format);
@@ -840,12 +931,18 @@ function runVerifyFixtures(options) {
     const requestedLevel = fixture.expected_level ?? 1;
     const report = evaluateFixture(fixture, requestedLevel, options.tier);
     const expectedExitCode = fixture.expected_exit_code ?? 0;
-    const matches = report.exitCode === expectedExitCode;
+    const mismatches = Object.entries(fixture.expected_categories ?? {}).filter(
+      ([name, expected]) => report.categories.find((category) => category.name === name)?.result !== expected
+    );
+    const matches = report.exitCode === expectedExitCode && mismatches.length === 0;
     lines.push(
       `${matches ? "PASS" : "FAIL"} ${file} -> expected ${expectedExitCode}, got ${report.exitCode}`
     );
     if (!matches) {
       failed = true;
+      for (const [name, expected] of mismatches) {
+        lines.push(`Expected ${name} to report ${expected}.`);
+      }
       lines.push(renderText(report));
       lines.push("");
     }

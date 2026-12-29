@@ -6,8 +6,17 @@
 > functionality. The standard semantic-endpoint profile is CRUDE (Create, Read,
 > Update, Delete, Execute), but adapters MAY define alternate semantic endpoint
 > families.
+
+**Last Updated:** 2026-12-29
+
+**Document Status:** This document is **informative**. For normative requirements, see [MCP-AQL Specification v1.0.0](./versions/v1.0.0-draft.md).
+
+> [!IMPORTANT]
+> **Server-side invariants**
 >
-> **Document Status:** This document is **informative**. For normative requirements, see [MCP-AQL Specification v1.0.0](./versions/v1.0.0-draft.md).
+> - **Each endpoint is a security boundary.** A server MUST reject any operation invoked via the wrong endpoint and MUST NOT execute it. See [endpoint binding](./versions/v1.0.0-draft.md#62-operation-routing).
+> - The server MUST classify each operation by its effect and publish its category and endpoint through `introspect`.
+> - The server MUST validate required parameters before dispatch and return either `{ success: true, data }` or `{ success: false, error }`.
 
 ## Table of Contents
 
@@ -263,19 +272,21 @@ All MCP-AQL operations MUST return discriminated responses:
 {
   success: false,
   error: {
-    code: "VALIDATION_ERROR",
+    code: "VALIDATION_MISSING_PARAM",
     message: "Required parameter 'entity_name' is missing"
   }
 }
 ```
 
-Implementations SHOULD include an error `code` for programmatic handling and MUST include a human-readable `message`.
+Implementations MUST include a machine-readable [error code](./error-codes.md) and a human-readable `message`.
 
 ---
 
 ## Batch Operations
 
 MCP-AQL implementations MAY support batch operations for executing multiple operations in a single request.
+
+The following example uses the unified endpoint. On a semantic endpoint, [endpoint binding applies to each operation](./operations.md#74-cross-endpoint-batching).
 
 ### Batch Request Format
 
@@ -328,4 +339,4 @@ An MCP-AQL implementation is conformant if it:
 - [Operations Reference](./operations.md) - Complete operation reference
 - [Introspection](./introspection.md) - Introspection system specification
 - [MCP Integration](./mcp-integration.md) - MCP protocol integration specification
-- [Response Format](./responses.md) - Response format specification
+- [Response Format](./operations.md#3-response-format) - Response format specification

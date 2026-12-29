@@ -1,0 +1,63 @@
+{
+  "schema": "../../schemas/operation-result.schema.json",
+  "tests": [
+    {
+      "description": "Endpoint mismatch with the assigned and receiving families",
+      "data": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'",
+          "details": {
+            "operation": "create_item",
+            "expected_endpoint": "CREATE",
+            "actual_endpoint": "DELETE"
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "description": "Endpoint mismatch without optional details",
+      "data": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'create_item' requires endpoint 'manage' but arrived on 'query'"
+        }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: a plain string in place of a structured endpoint error",
+      "data": {
+        "success": false,
+        "error": "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'"
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: an endpoint mismatch with a malformed code",
+      "data": {
+        "success": false,
+        "error": {
+          "code": "validation_endpoint_mismatch",
+          "message": "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'"
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: endpoint details must be an object when provided",
+      "data": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'",
+          "details": ["create_item", "CREATE", "DELETE"]
+        }
+      },
+      "valid": false
+    }
+  ]
+}

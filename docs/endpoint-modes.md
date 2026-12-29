@@ -178,7 +178,9 @@ In the standard CRUDE profile, five MCP tools are registered:
 
 ### 4.2 Client Responsibility
 
-In the CRUDE profile, clients MUST select the correct endpoint family for each operation. If a client sends an operation to the wrong tool, the adapter MUST reject the request.
+In the CRUDE profile, clients MUST select the correct endpoint family for each operation.
+
+**The server MUST independently reject a wrong-endpoint call and MUST NOT execute the operation.** Clients cannot be trusted to route correctly.
 
 **Example: Correct Usage**
 ```javascript
@@ -200,7 +202,11 @@ In the CRUDE profile, clients MUST select the correct endpoint family for each o
 // Response:
 {
   success: false,
-  error: "Operation 'list_items' must be called via mcp_aql_read, not mcp_aql_create"
+  error: {
+    code: "VALIDATION_ENDPOINT_MISMATCH",
+    message: "Operation 'list_items' requires endpoint 'READ' but arrived on 'CREATE'",
+    details: { operation: "list_items", expected_endpoint: "READ", actual_endpoint: "CREATE" }
+  }
 }
 ```
 
@@ -212,6 +218,8 @@ The CRUDE profile is the recommended general-purpose grouping because it:
 - Produces predictable tool names across adapters
 - Works well when the target system does not already imply a better domain partition
 
+For example, a client granted only READ access could delete data if the server dispatched `delete_user` by name alone. The server SHOULD report [`VALIDATION_ENDPOINT_MISMATCH`](./error-codes.md#414-validation_endpoint_mismatch) when rejecting that call.
+
 ### 4.4 Alternative Semantic Endpoint Profiles
 
 Implementations MAY define alternate semantic endpoint profiles when a different semantic split communicates intent more clearly to the client than CRUDE does.
@@ -220,7 +228,7 @@ Semantic endpoint families MAY mix multiple semantic categories, but each operat
 
 ### 4.5 Client Responsibility
 
-In semantic endpoint mode, clients MUST choose the correct exposed endpoint family for each operation. Adapters MUST reject operations sent to the wrong semantic endpoint family.
+In semantic endpoint mode, clients MUST choose the documented endpoint family for each operation. The server MUST independently enforce that assignment, even when two families contain operations of the same semantic category.
 
 **Example: Correct Usage**
 ```javascript
@@ -242,7 +250,11 @@ In semantic endpoint mode, clients MUST choose the correct exposed endpoint fami
 // Response:
 {
   success: false,
-  error: "Operation 'search_documents' must be called via mcp_aql_query, not mcp_aql_operate"
+  error: {
+    code: "VALIDATION_ENDPOINT_MISMATCH",
+    message: "Operation 'search_documents' requires endpoint 'query' but arrived on 'operate'",
+    details: { operation: "search_documents", expected_endpoint: "query", actual_endpoint: "operate" }
+  }
 }
 ```
 
@@ -254,7 +266,7 @@ Adapters in semantic endpoint mode MUST validate that operations are sent to the
 1. Extract operation name from request
 2. Look up the documented endpoint family for that operation
 3. Compare with the endpoint family that received the request
-4. If mismatch, return an error specifying the correct endpoint family
+4. On a mismatch, the adapter MUST reject the call and MUST NOT execute or reroute the operation. It SHOULD return [`VALIDATION_ENDPOINT_MISMATCH`](./error-codes.md#414-validation_endpoint_mismatch).
 
 ### 4.7 Endpoint Descriptions
 
