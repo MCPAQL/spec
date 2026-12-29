@@ -88,6 +88,17 @@ MCP excludes `tools/call` from that list. For successful `introspect` queries an
 - Key entries by server, method and all result-affecting parameters, including the cursor. Each page has its own TTL. Servers MUST use the same scope across pages. A relevant change notification invalidates cached results immediately, even within the TTL.
 - Never cache interim `input_required` results or results of retries carrying `inputResponses` or `requestState`.
 
+For MCP-AQL results, clients MAY reuse a fresh entry in their own cache for the same adapter, endpoint, operation, result-affecting arguments and authorization context. The [client cache lifetime](./versions/v1.0.0-draft.md#233-session-scoped-state) depends on the transport.
+
+| Transport | When clients MUST discard entries |
+|-----------|-----------------------------------|
+| Stateful (stdio or pre-2026-07-28 MCP sessions) | When the connection or transport session ends, even on an immediate reconnect |
+| Stateless MCP 2026-07-28 Streamable HTTP | When the application conversation ends or the client process exits, whichever comes first |
+
+On stateless Streamable HTTP, clients MAY reuse matching entries across independent HTTP POST requests. Completing a single request does not invalidate an entry.
+
+On both transports, clients MUST discard affected entries as soon as `ttlMs` expires, their authorization context or credentials change, or they receive a relevant notification. Receiving `notifications/tools/list_changed` or observing a different [`operation_set_version`](./introspection.md#412-operation-set-version) for the same catalog immediately invalidates all previous operation and type lists and details.
+
 These hints reduce wire traffic and refetch costs. They do not change schema fidelity or the number of tokens needed to present a schema to the model. See [introspection caching](./introspection.md#73-caching-recommendations) and [prompt caching](#572-client-notifications-and-prompt-caching).
 
 ---
@@ -815,6 +826,7 @@ Conforming implementations MUST:
 6. Refresh [dynamic operation sets](#571-upstream-refresh) atomically and preserve in-flight calls
 7. Notify clients [if and only if the adapter's tool definitions change](#572-client-notifications-and-prompt-caching)
 8. Follow the [POST header](#15-streamable-http-routing) and [native result caching](#16-result-caching) requirements when using the corresponding MCP 2026-07-28 transport and methods
+9. Follow the [cache lifetime and invalidation rules](#16-result-caching) when caching MCP-AQL results
 
 ### 7.2 SHOULD Requirements
 
@@ -826,7 +838,8 @@ Conforming implementations SHOULD:
 4. Emit progress notifications for long-running EXECUTE operations
 5. Map HTTP errors to MCP-AQL error codes consistently
 6. Use [introspection-only discovery](#33-dynamic-operation-enumeration) for dynamic operation names
-7. Include [cache metadata](./versions/v1.0.0-draft.md#54-cache-metadata) on successful standalone introspection and list-shaped READ results
+7. Include both [`ttlMs` and `cacheScope`](./versions/v1.0.0-draft.md#54-cache-metadata) on successful standalone introspection and list-shaped READ results
+8. Compare [operation set versions](./versions/v1.0.0-draft.md#75-operation-set-version) for equality when refreshing a cached catalog
 
 ### 7.3 MAY Requirements
 

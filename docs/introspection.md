@@ -898,12 +898,19 @@ Step 3: Execute operation
 
 ### 7.3 Caching Recommendations
 
-Use [MCP-AQL cache metadata](./versions/v1.0.0-draft.md#54-cache-metadata) for both `operations` and `types`, including named lookups. In the [operations example](#41-listing-all-operations), the client can reuse the same caller's list for 30 seconds after receipt. A detail query and the native MCP `tools/list` result each have their own freshness interval.
+Use [MCP-AQL cache metadata](./versions/v1.0.0-draft.md#54-cache-metadata) for both `operations` and `types`, including named lookups. In the [operations example](#41-listing-all-operations), the client can reuse the same caller's list for up to 30 seconds after receipt. A detail query and the native MCP `tools/list` result each have their own freshness interval.
 
-1. Match the adapter, endpoint and arguments, including `query`, `name`, field selection and cursor. Keep `"private"` entries within the same authorization context. Only `"public"` permits sharing across callers. Discard all entries at the [MCP-AQL session boundary](./versions/v1.0.0-draft.md#233-session-scoped-state). MCP 2026-07-28 itself has no transport session.
-2. Check each page's expiry on next use. Zero TTL means immediately stale. If either hint is missing or invalid, assume zero TTL and private scope.
-3. Refresh immediately on a relevant change notification, a removal error or a change in authorization or configuration. A catalog can change behind stable MCP endpoints without a [tool list notification](./mcp-integration.md#572-client-notifications-and-prompt-caching).
-4. Compare [operation set versions](#412-operation-set-version) for equality on the next operations query. A different version invalidates all cached lists and details for that catalog. Restart discovery if pages disagree. If the version is absent, re-query when freshness matters.
+The [client cache lifetime](./versions/v1.0.0-draft.md#233-session-scoped-state) depends on the transport.
+
+- On stdio or a stateful MCP transport before 2026-07-28, clients MUST discard entries when the connection or session ends, even on an immediate reconnect.
+- On stateless MCP 2026-07-28 Streamable HTTP, clients MAY reuse matching entries across independent HTTP POST requests. A single request does not end the cache lifetime. Clients MUST discard entries when the application conversation ends or the client process exits, whichever comes first.
+
+Apply these rules on both transports.
+
+1. Match the adapter, endpoint, authorization context and arguments, including `query`, `name`, field selection and cursor. Only `"public"` permits a shared cache to serve other callers.
+2. Discard each page or detail when its `ttlMs` expires. Zero means immediately stale. If either hint is missing or invalid, assume zero TTL and private scope.
+3. Discard affected entries immediately on `notifications/tools/list_changed`, another relevant change notification, a removal error or a change in authorization context, credentials or configuration. A catalog can change behind stable MCP endpoints without a [tool list notification](./mcp-integration.md#572-client-notifications-and-prompt-caching).
+4. Compare [operation set versions](#412-operation-set-version) for equality on the next operations query. A different `operation_set_version` invalidates all previous operation and type lists and details for that catalog. Restart discovery if pages disagree. If the version is absent, re-query when freshness matters.
 
 Adapters MUST replace cached introspection data atomically with the registry on a [tool list change](./mcp-integration.md#57-tool-list-changes). The version identifies the catalog contents. Changing a TTL alone leaves that version unchanged.
 
