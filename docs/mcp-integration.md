@@ -14,6 +14,7 @@ This document specifies how MCP-AQL adapters integrate with the Model Context Pr
 
 1. [Introduction](#1-introduction)
    - [CRUDE Extension Negotiation](#17-crude-extension-negotiation)
+   - [MCP Tasks Bridge](#18-mcp-tasks-bridge)
 2. [Tool Registration](#2-tool-registration)
 3. [Input Schema Composition](#3-input-schema-composition)
 4. [Error Mapping](#4-error-mapping)
@@ -60,13 +61,14 @@ For [cross-call state](./versions/v1.0.0-draft.md#232-session-boundaries), send 
 
 ### 1.5 Streamable HTTP Routing
 
-For every JSON-RPC request sent by POST over [MCP 2026-07-28 Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), clients MUST set `Mcp-Method` to the JSON-RPC `method`. They MUST also send `Mcp-Name` for the three named methods below. The required `MCP-Protocol-Version: 2026-07-28` header mirrors `params._meta["io.modelcontextprotocol/protocolVersion"]`.
+For every JSON-RPC request sent by POST over [MCP 2026-07-28 Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), clients MUST set `Mcp-Method` to the JSON-RPC `method`. They MUST also send `Mcp-Name` for the named methods below. The required `MCP-Protocol-Version: 2026-07-28` header mirrors `params._meta["io.modelcontextprotocol/protocolVersion"]`.
 
 | `Mcp-Method` | Required `Mcp-Name` value |
 |--------------|---------------------------|
 | `tools/call` | `params.name`, the registered tool name including any adapter prefix |
 | `prompts/get` | `params.name`, the prompt name |
 | `resources/read` | `params.uri`, the resource URI |
+| `tasks/get`, `tasks/cancel`, `tasks/update` ([Tasks extension](#18-mcp-tasks-bridge)) | `params.taskId`, the task ID |
 | `tools/list`, `server/discover` and other methods | Omit `Mcp-Name` |
 
 For example, an `introspect` call through the READ endpoint sends `Mcp-Method: tools/call` and `Mcp-Name: mcp_aql_read`. A gateway can route or rate-limit that endpoint without parsing JSON. The inner `params.arguments.operation` still requires [endpoint validation](./versions/v1.0.0-draft.md#62-operation-routing) and authorization at dispatch. An adapter calling a wrapped MCP server MUST derive the headers from the outgoing request, since the upstream tool may have a different name.
@@ -186,6 +188,103 @@ Use the extension when both sides declare a supported common major revision. If 
 Clients on earlier MCP revisions can follow their usual lifecycle and the instructions in `tools/list`. With or without negotiation, use `introspect` to learn operation names, parameters and [adapter flags](./introspection.md#411-protocol-metadata). For example, a compatible extension revision says nothing about batching support.
 
 A 1.0 client can ignore the new setting on a 1.1 server. A server may omit it even at 1.1. If a workflow requires supervised execution, check the entire [declaration](../schemas/crude-extension.schema.json), the required profile names and the current tool bindings. If an operations list contradicts discovery, discard the claim and refresh before continuing. Fallback to ordinary tools never disables enforcement or satisfies a requirement for supervision by itself.
+
+### 1.8 MCP Tasks Bridge
+
+The [optional bridge](./versions/v1.0.0-draft.md#1034-mcp-tasks-bridge) uses the [MCP 2026-07-28 Tasks extension](https://github.com/modelcontextprotocol/ext-tasks/blob/main/specification/2026-07-28/tasks.md). A supporting server adds `"io.modelcontextprotocol/tasks": {}` to `result.capabilities.extensions` in `server/discover`. The client includes the same entry on each participating request. Tasks and `org.mcpaql/crude` are separate entries. Neither implies the other or a `safety` claim.
+
+#### 1.8.1 Server-directed creation
+
+In this example, the adapter's `execute_workflow` operation runs a supervised workflow to completion. A server-side worker uses `execution_id` to report steps through the [execution safety loop](./security/execution-safety-loop.md#31-loop-protocol). The host has a separate path for human review. A generic client can submit the following call.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "method": "tools/call",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": { "io.modelcontextprotocol/tasks": {} }
+      }
+    },
+    "name": "mcp_aql_execute",
+    "arguments": { "operation": "execute_workflow", "params": { "name": "review" } }
+  }
+}
+```
+
+The server can return an ordinary `CallToolResult`. After authorization and start approval, it can instead return a `CreateTaskResult` once the binding to the execution is durable. The client must handle both responses. There is no `task` argument. A missing declaration on `tools/call` always selects the ordinary path, even after a previous opt-in.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "result": {
+    "resultType": "task",
+    "taskId": "a2811465-43d8-4d26-a446-afeade7812a1",
+    "status": "working",
+    "createdAt": "2026-12-29T10:00:00Z",
+    "lastUpdatedAt": "2026-12-29T10:00:00Z",
+    "ttlMs": 600000,
+    "pollIntervalMs": 5000
+  }
+}
+```
+
+#### 1.8.2 Polling and cancellation
+
+Keep the task ID with the issuing server and caller context. Respect `pollIntervalMs`. The task's `ttlMs` limits handle lifetime from `createdAt` and grants no [cache freshness](#16-result-caching). On a new POST, repeat the version and capability metadata. For this poll, send `Mcp-Method: tasks/get` and `Mcp-Name: a2811465-43d8-4d26-a446-afeade7812a1` under [§1.5](#15-streamable-http-routing).
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "method": "tasks/get",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": { "io.modelcontextprotocol/tasks": {} }
+      }
+    },
+    "taskId": "a2811465-43d8-4d26-a446-afeade7812a1"
+  }
+}
+```
+
+The poll completes while the execution waits. The worker has received `continue: false`. Only the native review flow can resolve the confirmation.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "result": {
+    "resultType": "complete",
+    "taskId": "a2811465-43d8-4d26-a446-afeade7812a1",
+    "status": "working",
+    "statusMessage": "Awaiting confirmation",
+    "createdAt": "2026-12-29T10:00:00Z",
+    "lastUpdatedAt": "2026-12-29T10:00:04Z",
+    "ttlMs": 600000,
+    "pollIntervalMs": 5000
+  }
+}
+```
+
+Follow the [state mapping](./versions/v1.0.0-draft.md#846-mcp-tasks-state-mapping) on subsequent polls. At `completed`, read `result.result` in the JSON-RPC response as the original `CallToolResult`, including [`structuredContent`](#25-output-schema) and [`isError`](#41-mcp-aql-to-mcp-error-mapping). Inspect the inner `success` field for the operation outcome.
+
+To request cancellation, send `tasks/cancel` with a fresh request ID, the same `params` and `Mcp-Method: tasks/cancel`. The empty acknowledgement `{"resultType":"complete"}` confirms receipt. Work can finish before the authorized `abort_execution` takes effect. If the abort needs [independent confirmation](./security/execution-safety-loop.md#35-supervision-during-task-polling), complete it through MCP-AQL. Closing a poll or sending `notifications/cancelled` cannot abort the execution.
+
+| Request | Bridge response |
+|---------|-----------------|
+| `tasks/get`, `tasks/cancel` or `tasks/update` without the Tasks declaration | JSON-RPC `-32021` with `error.data.requiredCapabilities.extensions["io.modelcontextprotocol/tasks"]` set to `{}` |
+| Invalid or inaccessible `taskId`, including a different tenant or expired execution | Same generic `-32602` for all three methods, with no task details |
+| `tasks/update` for a bridged execution | Unsupported (`-32602`). There are no outstanding input keys. Never dispatch supplied values as operations or approvals. |
+| Blocking `tasks/result` or `tasks/list` | Method not found (`-32601`). Both were [removed](https://modelcontextprotocol.io/specification/2026-07-28/changelog). |
+
+These are protocol errors on the task request. [MCP-AQL errors](#41-mcp-aql-to-mcp-error-mapping) such as `PERMISSION_DENIED` stay in the tool layer.
 
 ---
 
@@ -736,6 +835,8 @@ See [Structured Error Codes Specification](./error-codes.md) for the complete er
 ## 5. Notifications
 
 ### 5.1 MCP Progress Protocol
+
+For a [bridged task](#18-mcp-tasks-bridge), use `tasks/get`. The Tasks extension does not support `notifications/progress` or `notifications/message` for the task. The following guidance applies to ordinary in-flight calls.
 
 MCP supports progress notifications for long-running operations via the `notifications/progress` method. MCP-AQL EXECUTE operations SHOULD emit progress notifications when:
 

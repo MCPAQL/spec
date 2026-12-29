@@ -268,6 +268,19 @@ Key fields:
 2. If `continue === false` → **Pause.** Agent MUST NOT proceed. Report the pause to the user or upstream system.
 3. If `continue === true` → **Proceed.** Agent MAY execute the reported action.
 
+### 3.5 Supervision During Task Polling
+
+With the [optional Tasks bridge](../versions/v1.0.0-draft.md#1034-mcp-tasks-bridge), the driver still reports each action using `execution_id`. An authorized observer polling `tasks/get` sees a [coarse status](../versions/v1.0.0-draft.md#846-mcp-tasks-state-mapping). A poll leaves the step count, pending action, directive and queued notifications intact. Keep verification codes out of all task messages, results, errors, `_meta` and agent-visible logs. Deliver challenge IDs through the existing directive notifications.
+
+| Event during polling | Required response |
+|----------------------|-------------------|
+| Gatekeeper requests confirmation or the evaluator pauses at `confirm` | Keep the action paused. Independently authorize the approver, prevent self-approval and check the token for this caller, context, execution and action via `confirm_operation`. [Supervised operations](../versions/v1.0.0-draft.md#1033-supervised-execution) consume it atomically before dispatch and reject replay. |
+| A `verify` challenge expires | Expiry grants no approval. Report the intended action again for fresh evaluation. Only an authorized human can satisfy a live challenge via [`verify_challenge`](#62-out-of-band-verification). |
+| `danger_zone` or a `deny` pattern sets `stopped: true` | Reject execution operations for the blocked agent, including an abort through Tasks. The block follows the trusted agent across handoff, new executions, expiry and restart until successful verification or explicit administrative override. |
+| A client submits `tasks/update` with an approval or a replacement directive | Reject it as unsupported. Leave the gate, token and challenge untouched. |
+
+When a caller requests cancellation, check permission to abort separately from permission to read. If `abort_execution` requires confirmation, use its own approval flow. Approval for the paused step cannot authorize an abort or vice versa. If the abort takes effect, preserve the caller, reason, step history and any handoff in the native audit record. A repeated cancellation must not repeat cleanup or handoff, transfer the task to another caller or release a hard block.
+
 ---
 
 ## 4. Minimal Operation Surface

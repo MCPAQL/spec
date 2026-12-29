@@ -678,6 +678,18 @@ Examples of dangerous operations:
 - Irreversible state changes
 - Operations affecting production data
 
+### 6.5 EXECUTE and MCP Tasks
+
+The [optional MCP Tasks bridge](./versions/v1.0.0-draft.md#1034-mcp-tasks-bridge) preserves operation classification. The `tasks/` methods are MCP methods outside the `{operation, params}` envelope. They add no operation names or endpoint families.
+
+| Intent | MCP-AQL operation | Bridged request |
+|--------|-------------------|-----------------|
+| Inspect one execution | READ, for example an adapter's `get_execution_state` with `params.execution_id` | `tasks/get` with `params.taskId` performs the same access checks |
+| Cancel one execution | EXECUTE `abort_execution` with `params.execution_id` | `tasks/cancel` with `params.taskId` requires the same permission and any required confirmation |
+| Report a step, confirm, verify or complete | [Reserved operations on their assigned endpoints](./versions/v1.0.0-draft.md#854-reserved-operations) | Native calls only. `tasks/update` cannot perform these actions. |
+
+The server resolves the task ID internally. Clients continue to supply `execution_id` on dependent MCP-AQL calls. A task ID cannot substitute for an execution handle, a confirmation token or a challenge. See the [wire example](./mcp-integration.md#18-mcp-tasks-bridge).
+
 ---
 
 ## 7. Batch Operations

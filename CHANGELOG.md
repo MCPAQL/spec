@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Defined an optional [EXECUTE bridge to MCP Tasks](docs/versions/v1.0.0-draft.md#1034-mcp-tasks-bridge) for MCP 2026-07-28 (#271). [ADR-008](docs/adr/ADR-008-execute-mcp-tasks-interop.md) explains caller-bound polling, authorized cancellation and why human approvals stay in the execution safety loop.
 - Added the optional [supervised execution declaration](docs/versions/v1.0.0-draft.md#1033-supervised-execution) to `org.mcpaql/crude` revision 1.1.0 (#274). [Safety Layer tests](docs/conformance-testing.md#38-safety-layer-tests) check Gatekeeper denials, confirmation token scope and replay, autonomy directives, persistent agent blocks and reserved operations for each advertised group.
 - Defined the optional [CRUDE extension](docs/mcp-integration.md#17-crude-extension-negotiation) for MCP 2026-07-28 (#267). Servers advertise tool groups under `org.mcpaql/crude` and clients declare support per request. All five tools remain usable without negotiation, and `introspect` continues to report operations and limits.
   - Added a [declaration schema](schemas/crude-extension.schema.json) and a [conformance check](docs/conformance-testing.md#37-crude-extension-tests) for compatible, unaware and incompatible clients.
