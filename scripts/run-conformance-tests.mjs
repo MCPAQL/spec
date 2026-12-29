@@ -465,6 +465,12 @@ function hasSemanticMode(modes) {
   return modes.includes("semantic") || modes.includes("crude") || modes.includes("all");
 }
 
+function getEndpointBindings(fixture) {
+  const operations = fixture.introspection?.operations_list?.data?.operations;
+  if (!Array.isArray(operations)) return null;
+  return new Map(operations.map((op) => [op?.name, op?.endpoint]));
+}
+
 function resolveEndpointProfile(fixture, bindings) {
   const modes = fixture.endpoint_modes ?? [];
   const { endpoint_profile: profile, exposed_endpoints: exposed } = fixture;
@@ -503,11 +509,10 @@ function evaluateEndpointBinding(fixture, validators) {
     return category("FAIL", "Missing wrong-endpoint evidence.");
   }
 
-  const operations = fixture.introspection?.operations_list?.data?.operations;
-  if (!Array.isArray(operations)) {
+  const bindings = getEndpointBindings(fixture);
+  if (!bindings) {
     return category("FAIL", "Missing operation-to-endpoint assignments.");
   }
-  const bindings = new Map(operations.map((op) => [op?.name, op?.endpoint]));
   const profile = resolveEndpointProfile(fixture, bindings);
   if (!profile) {
     return category("FAIL", "Invalid endpoint families for the active profile.");
@@ -583,11 +588,13 @@ function evaluateCrudeExtension(fixture, validators) {
   if (!hasSemanticMode(fixture.endpoint_modes ?? [])) {
     return category("FAIL", "CRUDE discovery requires semantic endpoints.");
   }
-  if (fixture.exposed_endpoints !== undefined) {
-    const profile = resolveEndpointProfile(fixture, new Map());
-    if (!profile || [...CRUDE_FAMILIES].some((family) => !profile.families.has(family))) {
-      return category("FAIL", "The active profile omits a CRUDE endpoint.");
-    }
+  const bindings = getEndpointBindings(fixture);
+  if (!bindings) {
+    return category("FAIL", "Missing operation-to-endpoint assignments.");
+  }
+  const profile = resolveEndpointProfile(fixture, bindings);
+  if (!profile || [...CRUDE_FAMILIES].some((family) => !profile.families.has(family))) {
+    return category("FAIL", "The active profile omits a CRUDE endpoint.");
   }
   if (!validators.validateDiscovery(evidence?.discover_result)) {
     return category("FAIL", formatAjvErrors(validators.validateDiscovery.errors).join("; "));
@@ -605,8 +612,14 @@ function evaluateCrudeExtension(fixture, validators) {
     if (!matchesClientScenario(probe?.meta, scenario, validators)) {
       return category("FAIL", `Missing or incorrect ${scenario} client metadata.`);
     }
-    const listed = new Set(Array.isArray(probe.tool_names) ? probe.tool_names : []);
-    if (listed.size !== probe.tool_names?.length || names.some((name) => !listed.has(name))) {
+    if (
+      !Array.isArray(probe.tool_names) ||
+      probe.tool_names.some((name) => typeof name !== "string" || !name.trim())
+    ) {
+      return category("FAIL", `The ${scenario} client's tools/list must contain nonblank string names.`);
+    }
+    const listed = new Set(probe.tool_names);
+    if (listed.size !== probe.tool_names.length || names.some((name) => !listed.has(name))) {
       return category("FAIL", `The ${scenario} client's tools/list has missing or duplicate names.`);
     }
     for (const { read } of adapters) {
