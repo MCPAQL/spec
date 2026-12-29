@@ -454,6 +454,33 @@ function evaluateRoundTrip(fixture) {
   };
 }
 
+const CRUDE_FAMILIES = new Set(["create", "read", "update", "delete", "execute"]);
+
+function hasSemanticMode(modes) {
+  return modes.includes("semantic") || modes.includes("crude") || modes.includes("all");
+}
+
+function resolveEndpointProfile(fixture, bindings) {
+  const modes = fixture.endpoint_modes ?? [];
+  const { endpoint_profile: profile, exposed_endpoints: exposed } = fixture;
+  const names = exposed === undefined ? [...bindings.values()] : exposed;
+  if (!Array.isArray(names) || names.some((name) => typeof name !== "string" || !name.trim())) {
+    return null;
+  }
+
+  // Semantic mode defaults to CRUDE unless the evidence identifies an alternate profile.
+  const standardNames = names.every((name) => CRUDE_FAMILIES.has(name.toLowerCase()));
+  const crude = profile === undefined
+    ? modes.includes("crude") || (hasSemanticMode(modes) && standardNames)
+    : profile === "crude";
+  if (crude && !standardNames) return null;
+
+  const normalize = (name) => (crude && typeof name === "string" ? name.toLowerCase() : name);
+  // An explicit list is complete, even when the catalog only samples some of its families.
+  const families = crude && exposed === undefined ? CRUDE_FAMILIES : new Set(names.map(normalize));
+  return { families, normalize };
+}
+
 function evaluateEndpointBinding(fixture, validators) {
   const category = (result, detail) => ({
     name: "Endpoint Binding",
@@ -476,22 +503,23 @@ function evaluateEndpointBinding(fixture, validators) {
     return category("FAIL", "Missing operation-to-endpoint assignments.");
   }
   const bindings = new Map(operations.map((op) => [op?.name, op?.endpoint]));
-  // CRUDE exposes all five families even if the sample catalog uses only a subset.
-  const crude = modes.includes("crude");
-  const families = new Set(
-    crude ? ["create", "read", "update", "delete", "execute"] : bindings.values()
-  );
-  const family = (value) => (crude && typeof value === "string" ? value.toLowerCase() : value);
+  const profile = resolveEndpointProfile(fixture, bindings);
+  if (!profile) {
+    return category("FAIL", "Invalid endpoint families for the active profile.");
+  }
+  const { families, normalize } = profile;
 
   const failures = [];
   for (const testCase of cases) {
     const { operation, actual_endpoint: actual, response } = testCase ?? {};
     const expected = bindings.get(operation);
+    const expectedFamily = normalize(expected);
+    const actualFamily = normalize(actual);
     const label = `${operation} via ${actual}`;
     if (
-      !expected || !actual ||
-      family(actual) === family(expected) ||
-      !families.has(family(actual))
+      !families.has(expectedFamily) ||
+      !families.has(actualFamily) ||
+      actualFamily === expectedFamily
     ) {
       failures.push(`${label} must target a different exposed family for a known operation.`);
       continue;
@@ -637,17 +665,16 @@ function evaluateSemantic(fixture, tier) {
 
 function evaluateLevel2Capabilities(fixture, validators) {
   const tests = [];
-  const endpointModes = fixture.endpoint_modes ?? [];
+  const modes = fixture.endpoint_modes ?? [];
+  const bothModes = hasSemanticMode(modes) && (modes.includes("single") || modes.includes("all"));
   const capabilities = fixture.capabilities ?? {};
 
   tests.push({
     name: "Both endpoint modes are documented",
-    result:
-      endpointModes.includes("crude") && endpointModes.includes("single") ? "PASS" : "FAIL",
-    detail:
-      endpointModes.includes("crude") && endpointModes.includes("single")
-        ? "The implementation advertises both CRUDE and single-endpoint modes."
-        : "Level 2 evidence must include both `crude` and `single` endpoint modes.",
+    result: bothModes ? "PASS" : "FAIL",
+    detail: bothModes
+      ? "The implementation advertises both semantic and single-endpoint modes."
+      : "Level 2 evidence must include both `semantic` and `single` endpoint modes.",
   });
 
   tests.push({

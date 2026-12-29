@@ -5,7 +5,7 @@
   "expected_level": 1,
   "expected_exit_code": 0,
   "expected_categories": { "Endpoint Binding": "PASS" },
-  "endpoint_modes": ["crude"],
+  "endpoint_modes": ["semantic"],
   "capabilities": {
     "field_selection": false,
     "batch_operations": false
@@ -341,18 +341,18 @@
   "endpoint_binding_tests": [
     {
       "operation": "delete_widget",
-      "actual_endpoint": "read",
+      "actual_endpoint": "execute",
       "handler_calls": 0,
       "side_effects": 0,
       "response": {
         "success": false,
         "error": {
           "code": "VALIDATION_ENDPOINT_MISMATCH",
-          "message": "Operation 'delete_widget' requires endpoint 'delete' but arrived on 'read'",
+          "message": "Operation 'delete_widget' requires endpoint 'delete' but arrived on 'execute'",
           "details": {
             "operation": "delete_widget",
             "expected_endpoint": "delete",
-            "actual_endpoint": "read"
+            "actual_endpoint": "execute"
           }
         }
       }
