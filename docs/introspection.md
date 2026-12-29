@@ -342,6 +342,7 @@ interface TypeDetails extends TypeInfo {
   "data": {
     "_protocol": {
       "version": "1.0.0-alpha.1",
+      "operation_set_version": "sha256:d0c764bb728f457e4fb85c3239b53481bbfd9efbda88aca93dbdc0821c807321",
       "conformance": "level-1",
       "mode": "semantic",
       "capabilities": {
@@ -408,6 +409,7 @@ lowercase endpoint-family name rather than the MCP tool name:
 {
   "success": true,
   "data": {
+    "_protocol": { "version": "1.0.0-alpha.1", "mode": "semantic" },
     "operations": [
       {
         "name": "create_entity",
@@ -451,6 +453,7 @@ The `_protocol` object in operations list responses provides version and capabil
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `version` | string | MUST | MCP-AQL spec version (semver format) |
+| `operation_set_version` | string | SHOULD | [Canonical hash](#412-operation-set-version) of the caller's visible operation and type catalog |
 | `conformance` | string | SHOULD | Conformance level ("level-1", "level-2") |
 | `mode` | string | SHOULD | Endpoint mode ("semantic", "single", "all") |
 | `capabilities` | object | MAY | Optional feature flags and limits |
@@ -490,6 +493,12 @@ Operation detail responses MAY also expose richer query-language metadata:
 - `computed_fields` for adapter-declared derived values
 - `aggregation_support` for supported aggregation functions and fields
 - `relationship_capabilities` for traversal vocabulary and depth limits
+
+#### 4.1.2 Operation Set Version
+
+Adapters SHOULD include `data._protocol.operation_set_version` in operations list responses. Compute it once per visible catalog using [Section 7.5 of the normative specification](./versions/v1.0.0-draft.md#75-operation-set-version). The `sha256:` digest covers summaries and details. A change to a required parameter, return type, permission, or endpoint mapping changes the version even if every operation name stays the same. Reordering the list leaves it unchanged.
+
+Clients can compare this value with their [cached version](#73-caching-recommendations) on the next operations query. A host MAY perform that check on behalf of an agent and signal just the changed version to the agent. This requires no additional MCP method or tool registration.
 
 ### 4.2 Getting Operation Details
 
@@ -581,7 +590,7 @@ Operation detail responses MAY also expose richer query-language metadata:
 
 ### 4.3 Unknown Operation
 
-When querying for an operation that does not exist, implementations MUST return a success response with null data:
+When querying for an absent operation, including one that has been removed, implementations MUST return a success response with `data.operation: null`. [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed) applies to an attempt to invoke the removed operation.
 
 **Request:**
 ```javascript
@@ -889,11 +898,11 @@ Step 3: Execute operation
 
 A **session** is the lifetime of a single MCP connection (see [Section 2.3](versions/v1.0.0-draft.md#23-session-lifecycle) of the core specification).
 
-Implementations SHOULD:
-- Cache introspection responses for the duration of the MCP connection (session)
-- Return consistent results for the same query within a session
-- Invalidate all cached introspection data when the session ends
-- Invalidate cache mid-session only when server configuration changes
+Adapters MUST replace cached introspection data atomically with the registry on a [tool list change](./mcp-integration.md#57-tool-list-changes). A single response always describes one snapshot, including its version.
+
+Clients SHOULD scope cached results to the adapter, session, and caller. Compare [operation set versions](#412-operation-set-version) for equality only. On a mismatch, replace the operations list and discard all other cached introspection results. If pages carry different versions, restart discovery. If the version is absent, re-query when freshness matters.
+
+Refresh after a removal error or a change in authorization or configuration, even without an MCP notification. Discard all cached introspection data at session end.
 
 ---
 
@@ -964,6 +973,7 @@ Conforming implementations SHOULD:
 6. Implement caching for introspection responses
 7. Include the `introspect` operation in the operations list
 8. Derive introspection data from a single source of truth (operation schema)
+9. Include [`operation_set_version`](#412-operation-set-version) in operations list metadata
 
 #### 8.2.1 Unknown Parameter Handling (SHOULD)
 

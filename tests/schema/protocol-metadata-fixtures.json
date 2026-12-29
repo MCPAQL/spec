@@ -1,0 +1,45 @@
+{
+  "schema": "../../schemas/introspection-response.schema.json",
+  "ref": "#/$defs/ProtocolMetadata",
+  "tests": [
+    {
+      "description": "legacy metadata without an operation set version",
+      "data": { "version": "1.0.0-alpha.1" },
+      "valid": true
+    },
+    {
+      "description": "operation set version alongside the protocol version and adapter metadata",
+      "data": {
+        "version": "1.0.0-alpha.1",
+        "operation_set_version": "sha256:d0c764bb728f457e4fb85c3239b53481bbfd9efbda88aca93dbdc0821c807321",
+        "session_id": "session-1"
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: operation set version cannot replace the protocol version",
+      "data": { "operation_set_version": "sha256:d0c764bb728f457e4fb85c3239b53481bbfd9efbda88aca93dbdc0821c807321" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: numeric operation set version",
+      "data": { "version": "1.0.0", "operation_set_version": 1 },
+      "valid": false
+    },
+    {
+      "description": "REJECT: truncated digest",
+      "data": { "version": "1.0.0", "operation_set_version": "sha256:abcd" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: missing algorithm prefix",
+      "data": { "version": "1.0.0", "operation_set_version": "d0c764bb728f457e4fb85c3239b53481bbfd9efbda88aca93dbdc0821c807321" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: uppercase digest",
+      "data": { "version": "1.0.0", "operation_set_version": "sha256:D0C764BB728F457E4FB85C3239B53481BBFD9EFBDA88ACA93DBDC0821C807321" },
+      "valid": false
+    }
+  ]
+}

@@ -3,6 +3,18 @@
   "ref": "#/$defs/OperationResult",
   "tests": [
     {
+      "description": "removed operation is an individual batch failure",
+      "data": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND_OPERATION_REMOVED",
+          "message": "Operation 'list_issues' was removed. Use introspect to refresh the operation list.",
+          "details": { "operation": "list_issues" }
+        }
+      },
+      "valid": true
+    },
+    {
       "description": "response metadata example from operations.md §3.4",
       "data": {
         "success": true,

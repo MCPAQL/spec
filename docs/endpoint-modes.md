@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 > **Document Status:** This document is **informative**. For normative requirements, see [MCP-AQL Specification v1.0.0](./versions/v1.0.0-draft.md).
 
@@ -396,15 +396,15 @@ Use introspection to discover available operations:
 
 ### 5.5 Unknown Operations
 
-If a client submits an operation name that the adapter does not recognize, the
-adapter SHOULD return a structured error rather than attempting best-effort
-routing:
+For an operation never exposed to the caller in this session, the adapter returns
+`NOT_FOUND_OPERATION`. If the operation was previously available and has since
+disappeared, it MUST return [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed).
 
 ```json
 {
   "success": false,
   "error": {
-    "code": "VALIDATION_UNKNOWN_OPERATION",
+    "code": "NOT_FOUND_OPERATION",
     "message": "Unknown operation 'archive_table'. Use introspect to discover supported operations."
   }
 }

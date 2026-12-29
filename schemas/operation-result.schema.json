@@ -206,6 +206,14 @@
       }
     },
     {
+      "success": false,
+      "error": {
+        "code": "NOT_FOUND_OPERATION_REMOVED",
+        "message": "Operation 'list_issues' was removed. Use introspect to refresh the operation list.",
+        "details": { "operation": "list_issues" }
+      }
+    },
+    {
       "success": true,
       "data": {
         "id": "entity-456",

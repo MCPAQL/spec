@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -677,6 +677,18 @@ function calculateFingerprint(schema: AdapterSchema): string {
   return `sha256:${hash}`;
 }
 ```
+
+### 5.4 Caching Generated Adapters
+
+Hosts that generate adapters from MCP servers SHOULD key the cache by a canonical hash of the upstream `tools/list` definitions. Compute the hash on initial discovery and after each [tool list refresh](../mcp-integration.md#571-upstream-refresh).
+
+1. Combine the `tools` arrays from all pages. Keep each complete tool definition, including schemas, descriptions, and annotations. Exclude the JSON-RPC envelope, cursors, and other page metadata.
+2. Sort the tools by the exact, case-sensitive `name` in ascending UTF-16 code unit order. Reject duplicate names. Preserve array order inside each tool.
+3. Serialize the sorted array using [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html). Hash the UTF-8 bytes with SHA-256 and prefix the lowercase hexadecimal digest with `sha256:`.
+
+Scope the key to the upstream server, authorization context, generator version, and generation settings. Reuse a matching artifact. On a miss, regenerate and validate it before publication. Reordering tools or changing page boundaries yields the same key, while editing a parameter schema changes it.
+
+This hash identifies the upstream input. The [operation set version](../versions/v1.0.0-draft.md#75-operation-set-version) identifies the catalog the adapter exposes after mapping and filtering. Keep the [schema fingerprint](#53-fingerprint-calculation) for provenance.
 
 ---
 
