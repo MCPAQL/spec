@@ -1,0 +1,56 @@
+{
+  "schema": "../../schemas/introspection-response.schema.json",
+  "ref": "#/$defs/ProtocolCapabilities",
+  "tests": [
+    {
+      "description": "legacy batch flag without limits and an adapter extension",
+      "data": { "batch": true, "custom_feature": true },
+      "valid": true
+    },
+    {
+      "description": "generated adapter excludes EXECUTE",
+      "data": { "batch": true, "batch_max_operations": 25, "batch_excluded_endpoints": ["EXECUTE"] },
+      "valid": true
+    },
+    {
+      "description": "alternate endpoint families and the smallest positive batch limit",
+      "data": { "batch": true, "batch_max_operations": 1, "batch_excluded_endpoints": ["operate", "manage"] },
+      "valid": true
+    },
+    {
+      "description": "no excluded endpoints",
+      "data": { "batch": true, "batch_excluded_endpoints": [] },
+      "valid": true
+    },
+    {
+      "description": "REJECT: zero maximum",
+      "data": { "batch": true, "batch_max_operations": 0 },
+      "valid": false
+    },
+    {
+      "description": "REJECT: fractional maximum",
+      "data": { "batch": true, "batch_max_operations": 1.5 },
+      "valid": false
+    },
+    {
+      "description": "REJECT: string maximum",
+      "data": { "batch": true, "batch_max_operations": "25" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: endpoint exclusions must be an array",
+      "data": { "batch": true, "batch_excluded_endpoints": "execute" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: empty endpoint name",
+      "data": { "batch": true, "batch_excluded_endpoints": [""] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: non-string endpoint name",
+      "data": { "batch": true, "batch_excluded_endpoints": ["execute", 42] },
+      "valid": false
+    }
+  ]
+}

@@ -2,6 +2,117 @@
   "schema": "../../schemas/batch-operation.schema.json",
   "tests": [
     {
+      "description": "REJECT: empty batch",
+      "data": { "operations": [] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: ambiguous request with both operation and operations",
+      "data": { "operation": "get_item", "operations": [{ "operation": "get_item" }] },
+      "valid": false
+    },
+    {
+      "description": "batch rejected on an excluded endpoint",
+      "data": {
+        "success": false,
+        "error": { "code": "VALIDATION_BATCH_NOT_ALLOWED", "message": "Endpoint 'EXECUTE' does not accept batches" }
+      },
+      "valid": true
+    },
+    {
+      "description": "batch exceeds the advertised operation limit",
+      "data": {
+        "success": false,
+        "error": { "code": "VALIDATION_BATCH_SIZE", "message": "Batch exceeds the limit of 25 operations" }
+      },
+      "valid": true
+    },
+    {
+      "description": "legacy empty-batch error remains readable",
+      "data": {
+        "success": false,
+        "error": { "code": "BATCH_VALIDATION_ERROR", "message": "Batch request must contain at least one operation" }
+      },
+      "valid": true
+    },
+    {
+      "description": "ambiguous request rejected before dispatch",
+      "data": {
+        "success": false,
+        "error": { "code": "VALIDATION_AMBIGUOUS_REQUEST", "message": "Supply exactly one of 'operation' or 'operations'" }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: malformed batch error code",
+      "data": { "success": false, "error": { "code": "validation_batch_size", "message": "Empty batch" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a single-call requirement is a halt, not a batch-level failure",
+      "data": {
+        "success": false,
+        "error": { "code": "VALIDATION_SINGLE_CALL_REQUIRED", "message": "Call 'delete_user' separately" }
+      },
+      "valid": false
+    },
+    {
+      "description": "pre-flight halt before the only operation leaves no results or pending operations",
+      "data": {
+        "success": true,
+        "data": null,
+        "results": [],
+        "halted_at": {
+          "index": 0,
+          "operation": "delete_user",
+          "result": {
+            "success": false,
+            "error": { "code": "VALIDATION_SINGLE_CALL_REQUIRED", "message": "Call 'delete_user' separately" }
+          }
+        },
+        "pending_operations": [],
+        "summary": { "total": 1, "succeeded": 0, "failed": 0, "halted": 1, "pending": 0 }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: a pre-flight halt must count the gated operation once",
+      "data": {
+        "success": true,
+        "data": null,
+        "results": [],
+        "halted_at": {
+          "index": 0,
+          "operation": "delete_user",
+          "result": {
+            "success": false,
+            "error": { "code": "VALIDATION_SINGLE_CALL_REQUIRED", "message": "Call 'delete_user' separately" }
+          }
+        },
+        "pending_operations": [],
+        "summary": { "total": 1, "succeeded": 0, "failed": 1, "halted": 0, "pending": 0 }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: missing pending_operations after a pre-flight halt",
+      "data": {
+        "success": true,
+        "data": null,
+        "results": [],
+        "halted_at": {
+          "index": 0,
+          "operation": "delete_user",
+          "result": {
+            "success": false,
+            "error": { "code": "VALIDATION_SINGLE_CALL_REQUIRED", "message": "Call 'delete_user' separately" }
+          }
+        },
+        "summary": { "total": 2, "succeeded": 0, "failed": 0, "halted": 1, "pending": 1 }
+      },
+      "valid": false
+    },
+    {
       "description": "batch and entry metadata can coexist with per-entry warnings",
       "data": {
         "success": true,

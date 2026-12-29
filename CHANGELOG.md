@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Batch validation codes, pre-flight halts for host approval, and continuation rules for standalone calls (#279)
+  - Defined optional `batch_max_operations` and `batch_excluded_endpoints` in introspection and documented monotonic progress across a batch
 - Zenodo DOI badge in the README (concept DOI 10.5281/zenodo.21398630)
 - Zenodo deposit metadata for DOI-archived releases
   - Added `.zenodo.json` with deposit metadata (creator ORCID, Dollhouse Research affiliation, CC-BY-4.0 documentation license) for Zenodo's GitHub-release archiving

@@ -59,6 +59,9 @@ function loadValidators() {
   const operationResultSchema = loadJson(
     join(ROOT, "schemas", "operation-result.schema.json")
   );
+  const batchOperationSchema = loadJson(
+    join(ROOT, "schemas", "batch-operation.schema.json")
+  );
 
   const ajv = createAjv();
   ajv.addSchema(introspectionSchema);
@@ -72,6 +75,7 @@ function loadValidators() {
 
   return {
     validateOperationResult: ajv.compile(operationResultSchema),
+    validateBatchOperation: ajv.compile(batchOperationSchema),
     validateOperationsList: ajv.compile(
       wrapSubschema(introspectionSchema.$defs.OperationsListData)
     ),
@@ -587,16 +591,22 @@ function evaluateLevel2Capabilities(fixture, validators) {
   });
 
   const batchExample = fixture.batch_example;
+  // Older evidence uses the operation-result extensions with non-null batch
+  // data. The batch schema covers both completed batches and approval halts.
+  const validBatch =
+    capabilities.batch_operations &&
+    batchExample?.success === true &&
+    (validators.validateBatchOperation(batchExample) ||
+      (batchExample.data != null &&
+        batchExample.results &&
+        batchExample.summary &&
+        validators.validateOperationResult(batchExample)));
   tests.push({
     name: "Batch operations are supported",
-    result:
-      capabilities.batch_operations && batchExample && validators.validateOperationResult(batchExample)
-        ? "PASS"
-        : "FAIL",
-    detail:
-      capabilities.batch_operations && batchExample && validators.validateOperationResult(batchExample)
-        ? "Batch evidence validates against the operation-result schema."
-        : "Level 2 evidence must include a valid batch example and capability flag.",
+    result: validBatch ? "PASS" : "FAIL",
+    detail: validBatch
+      ? "Batch evidence validates against the applicable response schema."
+      : "Level 2 evidence must include a valid batch example and capability flag.",
   });
 
   return {

@@ -151,7 +151,37 @@
         },
         "result": {
           "$ref": "#/$defs/OperationResult",
-          "description": "The CONFIRMATION_REQUIRED result"
+          "description": "A token challenge or a pre-flight requirement for a standalone call",
+          "type": "object",
+          "properties": {
+            "success": { "const": false },
+            "error": {
+              "type": "object",
+              "oneOf": [
+                {
+                  "properties": {
+                    "code": { "const": "CONFIRMATION_REQUIRED" },
+                    "details": {
+                      "type": "object",
+                      "properties": { "confirmation_token": { "type": "string", "minLength": 1 } },
+                      "required": ["confirmation_token"]
+                    }
+                  },
+                  "required": ["details"]
+                },
+                {
+                  "properties": {
+                    "code": { "const": "VALIDATION_SINGLE_CALL_REQUIRED" },
+                    "confirmation_token": false,
+                    "details": {
+                      "type": "object",
+                      "properties": { "confirmation_token": false }
+                    }
+                  }
+                }
+              ]
+            }
+          }
         }
       },
       "required": ["index", "operation", "result"],
@@ -203,12 +233,12 @@
         "halted": {
           "type": "integer",
           "minimum": 0,
-          "description": "Number of operations that triggered halting (CONFIRMATION_REQUIRED)"
+          "description": "One when the batch halted for a token or a standalone call"
         },
         "pending": {
           "type": "integer",
           "minimum": 0,
-          "description": "Number of operations that did not execute due to halting"
+          "description": "Number of operations after the halted operation"
         },
         "pending_confirmation": {
           "type": "integer",
@@ -233,7 +263,7 @@
             "$ref": "#/$defs/BatchOperationItem"
           },
           "minItems": 1,
-          "description": "Array of operations to execute in order"
+          "description": "Nonempty array of operations to execute in order, up to the advertised batch_max_operations"
         }
       },
       "required": ["operations"],
@@ -261,14 +291,14 @@
         },
         "halted_at": {
           "$ref": "#/$defs/HaltedOperation",
-          "description": "Present when batch halted due to CONFIRMATION_REQUIRED"
+          "description": "Operation awaiting confirmation or a standalone call for host approval"
         },
         "pending_operations": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/PendingOperationItem"
           },
-          "description": "Operations that did not execute due to halting (for continuation)"
+          "description": "Only the operations after halted_at, in request order"
         },
         "summary": {
           "$ref": "#/$defs/BatchSummary",
@@ -277,6 +307,18 @@
         "_meta": { "$ref": "#/$defs/ResponseMetadata" }
       },
       "required": ["success", "results", "summary"],
+      "dependentSchemas": {
+        "halted_at": {
+          "required": ["pending_operations"],
+          "properties": {
+            "summary": {
+              "type": "object",
+              "properties": { "halted": { "const": 1 } },
+              "required": ["halted", "pending"]
+            }
+          }
+        }
+      },
       "additionalProperties": false
     },
     {
@@ -293,7 +335,9 @@
           "properties": {
             "code": {
               "type": "string",
-              "description": "Machine-readable error code",
+              "description": "Batch-level error code. VALIDATION_SINGLE_CALL_REQUIRED belongs in halted_at.",
+              "examples": ["VALIDATION_BATCH_NOT_ALLOWED", "VALIDATION_BATCH_SIZE", "VALIDATION_AMBIGUOUS_REQUEST"],
+              "not": { "const": "VALIDATION_SINGLE_CALL_REQUIRED" },
               "pattern": "^[A-Z][A-Z0-9_]*$"
             },
             "message": {
@@ -358,6 +402,28 @@
       "success": true,
       "data": null,
       "results": [
+        { "index": 0, "operation": "update_user", "result": { "success": true, "data": { "id": "alice" } } }
+      ],
+      "halted_at": {
+        "index": 1,
+        "operation": "delete_user",
+        "result": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_SINGLE_CALL_REQUIRED",
+            "message": "Operation 'delete_user' requires a standalone call"
+          }
+        }
+      },
+      "pending_operations": [
+        { "index": 2, "operation": "send_notification", "params": { "user_id": "alice", "message": "Account deleted" } }
+      ],
+      "summary": { "total": 3, "succeeded": 1, "failed": 0, "halted": 1, "pending": 1 }
+    },
+    {
+      "success": true,
+      "data": null,
+      "results": [
         {
           "index": 0,
           "operation": "get_item",
@@ -373,7 +439,7 @@
     {
       "success": false,
       "error": {
-        "code": "BATCH_VALIDATION_ERROR",
+        "code": "VALIDATION_BATCH_SIZE",
         "message": "Batch request must contain at least one operation"
       }
     }

@@ -125,10 +125,15 @@ Five-level classification for operation safety:
 
 ### Batch Operation
 
-Request and response formats for batch operations:
-- `operations` - Array of operation items to execute
-- `results` - Individual results for each operation
-- `summary` - Aggregate success/failure counts
+Use [batch-operation.schema.json](./batch-operation.schema.json) for [batch requests and responses](../docs/operations.md#7-batch-operations), including both halt variants.
+
+- `operations` - Nonempty request array, mutually exclusive with a top-level `operation`
+- `results` - Individual results in request order
+- `halted_at` - Operation awaiting a confirmation token retry or a standalone call
+- `pending_operations` - Only the operations after the halted entry
+- `summary` - Counts of successful, failed, halted, and pending operations
+
+Check the adapter's [advertised limits](../docs/introspection.md#411-protocol-metadata) at runtime. The request schema cannot determine the adapter's `batch_max_operations` or `batch_excluded_endpoints`.
 
 ### Field Selection
 
