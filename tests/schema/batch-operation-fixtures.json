@@ -1,0 +1,54 @@
+{
+  "schema": "../../schemas/batch-operation.schema.json",
+  "tests": [
+    {
+      "description": "batch and entry metadata can coexist with per-entry warnings",
+      "data": {
+        "success": true,
+        "data": null,
+        "_meta": { "request_id": "batch_1", "duration_ms": 12.5 },
+        "results": [
+          {
+            "index": 0,
+            "operation": "get_item",
+            "result": {
+              "success": true,
+              "data": { "id": "item_1" },
+              "_meta": { "request_id": "req_1", "duration_ms": 0, "cached": true },
+              "warnings": [
+                {
+                  "code": "STALE_DATA",
+                  "message": "Returned a cached item",
+                  "severity": "low",
+                  "details": { "age_ms": 250 }
+                }
+              ]
+            }
+          }
+        ],
+        "summary": { "total": 1, "succeeded": 1, "failed": 0 }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: negative duration in batch metadata",
+      "data": {
+        "success": true,
+        "_meta": { "duration_ms": -1 },
+        "results": [],
+        "summary": { "total": 0, "succeeded": 0, "failed": 0 }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: warnings belong to individual results only",
+      "data": {
+        "success": true,
+        "warnings": [],
+        "results": [],
+        "summary": { "total": 0, "succeeded": 0, "failed": 0 }
+      },
+      "valid": false
+    }
+  ]
+}
