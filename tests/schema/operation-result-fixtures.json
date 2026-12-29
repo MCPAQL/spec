@@ -2,6 +2,21 @@
   "schema": "../../schemas/operation-result.schema.json",
   "tests": [
     {
+      "description": "REJECT: success cannot carry both data and error",
+      "data": { "success": true, "data": null, "error": { "code": "INTERNAL_ERROR", "message": "Failed" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: failure cannot carry data even when null",
+      "data": { "success": false, "error": { "code": "INTERNAL_ERROR", "message": "Failed" }, "data": null },
+      "valid": false
+    },
+    {
+      "description": "REJECT: the MCP wrapper in place of the structuredContent envelope",
+      "data": { "resultType": "complete", "structuredContent": { "success": true, "data": {} }, "content": [] },
+      "valid": false
+    },
+    {
       "description": "A private list page can include both cache hints and request metadata",
       "data": {
         "success": true,

@@ -325,6 +325,21 @@
           },
           "description": "Parameter definitions for the operation"
         },
+        "params_schema": {
+          "type": "object",
+          "description": "Optional JSON Schema 2020-12 for this operation's resolved parameters. Validate the fragment separately with local references and bounded resolution (Sections 7.3.1 and 9.4).",
+          "properties": {
+            "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
+            "type": { "const": "object" },
+            "properties": { "type": "object" },
+            "required": {
+              "type": "array",
+              "items": { "type": "string" },
+              "uniqueItems": true
+            }
+          },
+          "required": ["type"]
+        },
         "returns": {
           "$ref": "#/$defs/TypeInfo",
           "description": "Return type information"
@@ -850,7 +865,7 @@
               "description": "Create a basic entity",
               "request": {
                 "operation": "create_entity",
-                "params": { "entity_name": "MyEntity" }
+                "params": { "entity_name": "MyEntity", "entity_type": "resource" }
               }
             }
           ]

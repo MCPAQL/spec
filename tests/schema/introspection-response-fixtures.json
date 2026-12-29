@@ -25,6 +25,72 @@
       "valid": true
     },
     {
+      "description": "Named lookup keeps parameter metadata alongside a self-contained schema",
+      "data": {
+        "success": true,
+        "data": {
+          "operation": {
+            "name": "get_item",
+            "semantic_category": "READ",
+            "endpoint": "query",
+            "mcpTool": "mcp_aql_query",
+            "description": "Get an item by ID",
+            "permissions": { "readOnly": true, "destructive": false },
+            "parameters": [
+              { "name": "item_id", "type": "string", "required": true, "minLength": 1 }
+            ],
+            "params_schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "$defs": { "ItemId": { "type": "string", "minLength": 1 } },
+              "properties": { "item_id": { "$ref": "#/$defs/ItemId" } },
+              "required": ["item_id"],
+              "additionalProperties": false
+            },
+            "returns": { "name": "Item", "kind": "object" }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: a parameter schema cannot replace the parameters array",
+      "data": {
+        "success": true,
+        "data": {
+          "operation": {
+            "name": "list_items",
+            "semantic_category": "READ",
+            "endpoint": "query",
+            "mcpTool": "mcp_aql_query",
+            "description": "List items",
+            "permissions": { "readOnly": true, "destructive": false },
+            "params_schema": { "type": "object" },
+            "returns": { "name": "Items", "kind": "object" }
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a parameter schema on an operation list item",
+      "data": {
+        "success": true,
+        "data": {
+          "operations": [
+            {
+              "name": "list_items",
+              "semantic_category": "READ",
+              "endpoint": "query",
+              "description": "List items",
+              "params_schema": { "type": "object" }
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
       "description": "REJECT: negative TTL",
       "data": { "success": true, "data": { "types": [] }, "_meta": { "ttlMs": -1, "cacheScope": "private" } },
       "valid": false

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- [ADR-007](docs/adr/ADR-007-tiered-schema-fidelity.md) keeps tool inputs flat, adds optional `params_schema` alongside introspection metadata, and reserves full operation unions for offline use (#269)
+  - Recommended a shared MCP `outputSchema` for success and failure results and required local schema references with bounded resolution and validation work
 - Registered `VALIDATION_ENDPOINT_MISMATCH` and added a Level 1 Endpoint Binding check for wrong-endpoint calls. Servers must reject them without execution or side effects (#263, #264)
 - Handling for upstream `notifications/tools/list_changed`, including atomic catalog refreshes, in-flight calls, and `NOT_FOUND_OPERATION_REMOVED` (#283)
   - Added optional `operation_set_version` metadata for introspection, prompt-cache guidance for fixed endpoints, and cache keys for generated adapters
