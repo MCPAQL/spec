@@ -648,7 +648,7 @@ Phase 1 of MCP-AQL adds robustness features including trust levels, dangerous op
 | `TOKEN_INVALID` | Token | Confirmation token not found or malformed |
 | `TOKEN_EXPIRED` | Token | Confirmation token has expired |
 | `TOKEN_ALREADY_USED` | Token | Confirmation token has already been redeemed |
-| `TOKEN_SCOPE_MISMATCH` | Token | Token issued for different operation or parameters |
+| `TOKEN_SCOPE_MISMATCH` | Token | Token binding differs from the current request |
 
 > **Note on `CONFIRMATION_REQUIRED` categorization:** This code is categorized under "Permission" rather than having its own category because it functions as part of the permission gating flow. The operation is denied pending user confirmation—conceptually similar to other permission denials, but with a recovery path (providing a confirmation token). Clients can treat it as a permission error that includes instructions for resolution.
 
@@ -1061,7 +1061,7 @@ Phase 1 of MCP-AQL adds robustness features including trust levels, dangerous op
 
 ### 5.12 TOKEN_SCOPE_MISMATCH
 
-**When used:** A confirmation token was provided but was issued for a different operation or with different parameters.
+**When used:** A valid token's [scope](./security/confirmation-tokens.md#32-scope-binding) differs from the request's caller, authorization context, adapter, purpose, operation, parameters or pending action. Omit details that would reveal another caller's state.
 
 **Message format:** `Confirmation token scope mismatch`
 

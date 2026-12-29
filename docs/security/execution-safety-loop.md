@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 > **Informative Document:** This is an informative specification that provides detailed guidance for the execution safety loop pattern defined normatively in [Section 8.6 of the core specification](../versions/v1.0.0-draft.md#86-execution-safety-loop). In case of conflict, the normative specification takes precedence.
 
@@ -81,6 +81,8 @@ The name "dongle" reflects the deployment model: you plug it in alongside your e
 │       ▼                                                │
 │  1. Report intent to safety dongle                     │
 │     record_execution_step {                            │
+│       execution_id: "exec_123",                        │
+│       element_name: "MyAgent",                         │
 │       nextActionHint: "calling write_file on server X" │
 │     }                                                  │
 │       │                                                │
@@ -185,6 +187,8 @@ The execution safety loop follows a simple protocol:
 1. **Start:** `execute_agent` — initiates the safety loop (requires explicit approval)
 2. **Loop:** `record_execution_step` — report each intended action, receive directive
 3. **End:** `complete_execution` (success) or `abort_execution` (abnormal termination)
+
+Use the [`execution_id`](../versions/v1.0.0-draft.md#843-state-response-format) returned by `execute_agent` in each step, completion or abort request. On stateless HTTP each can be a separate POST. The adapter checks the authenticated caller, authorization context and handle expiry before loading the step count, pending actions and notifications. The agent name alone cannot select an execution.
 
 ### 3.2 Monitoring Scope
 
@@ -297,7 +301,7 @@ The key design decision: `record_execution_step` is on CREATE (not EXECUTE) beca
 - **Auto-approve all EXECUTE operations** — which also auto-approves `confirm_operation`, collapsing the Gatekeeper permission architecture
 - **Manually approve every loop cycle** — making the safety loop unusable in practice
 
-By placing it on CREATE with `CONFIRM_SESSION` semantics, the user approves it once at the start of the session, and subsequent calls are frictionless. Meanwhile, `confirm_operation` stays on EXECUTE with `CONFIRM_SINGLE_USE`, preserving the permission model.
+`CONFIRM_SESSION` lets a host remember permission to submit reports during the [application context](../versions/v1.0.0-draft.md#23-session-lifecycle). Each action still requires evaluation. This permission cannot confirm a pending action or satisfy a verification challenge. `confirm_operation` stays on EXECUTE with `CONFIRM_SINGLE_USE`.
 
 ### 4.3 Permission Architecture
 
@@ -424,15 +428,15 @@ Both the `verify` and `danger_zone` tiers trigger out-of-band verification, but 
 1. The `AutonomyDirective` returns `stopped: true`
 2. A verification challenge is generated with a cryptographically random code
 3. The code is displayed through a channel **inaccessible to the AI** (OS dialog, hardware token, SMS, etc.)
-4. The agent is blocked at the agent level until a human provides the correct code via `verify_challenge`
-5. The block persists across server restarts
+4. An authorized human must present the challenge ID and code via `verify_challenge` to lift the block, unless an administrator overrides it
+5. The agent-level block persists across server restarts and handle expiry
 
 **Verify tier pause** (`verify` tier):
 
 1. The `AutonomyDirective` returns `continue: false` (without `stopped: true`)
 2. A verification challenge is generated and displayed out-of-band (same as above)
-3. The agent is paused — subsequent `record_execution_step` calls return `continue: false` until verified
-4. Unlike Danger Zone blocks, verify pauses do not persist across restarts and do not prevent new executions
+3. Subsequent `record_execution_step` calls for this execution return `continue: false` while the challenge is pending. Expiry requires a fresh evaluation before the agent proceeds.
+4. Verify pauses do not persist across restarts or prevent new executions
 
 See [Section 8.8 of the core specification](../versions/v1.0.0-draft.md#88-out-of-band-verification) for the full out-of-band verification protocol.
 
@@ -587,6 +591,7 @@ Adapters that support the execution safety loop:
 - MUST document whether they support the execution safety loop via introspection ([Section 8.6.1](../versions/v1.0.0-draft.md#861-opt-in-activation))
 - MUST clearly indicate via introspection whether safety enforcement is active or disabled ([Section 8.6.7](../versions/v1.0.0-draft.md#867-disabling-the-safety-loop))
 - MUST implement `execute_agent`, `record_execution_step`, `complete_execution`, and `abort_execution` ([Section 8.6.2](../versions/v1.0.0-draft.md#862-enforcement-boundary-property))
+- MUST issue `execution_id` and retain the execution's safety state across calls, checking the handle on each use ([Section 8.6.2](../versions/v1.0.0-draft.md#862-enforcement-boundary-property))
 - MUST place `record_execution_step` on the CREATE endpoint ([Section 8.5.4](../versions/v1.0.0-draft.md#854-reserved-operations))
 - MUST place `execute_agent`, `complete_execution`, and `abort_execution` on the EXECUTE endpoint ([Section 8.5.4](../versions/v1.0.0-draft.md#854-reserved-operations))
 
@@ -608,13 +613,15 @@ Adapters that support the execution safety loop:
 - MUST include a `danger_zone` notification with `metadata.verificationId` for `danger_zone` tier and `deny` pattern challenges ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
 - MUST include an `autonomy_pause` notification with `metadata.verificationId` when issuing a `verify` tier challenge ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
 - MUST prevent self-approval — the entity confirming an operation MUST NOT be the same agent that triggered the block ([Section 8.7.3](../versions/v1.0.0-draft.md#873-agent-notification-system))
+- MUST validate confirmation tokens against the pending action and independently authorize the approver ([Section 8.7.3](../versions/v1.0.0-draft.md#873-agent-notification-system))
 
 **Out-of-Band Verification (when the adapter implements `verify` or `danger_zone` tier evaluation, or `deny` pattern matching):**
 
 - MUST require out-of-band human verification when a `verify` or `danger_zone` safety tier is assigned, or when a `deny` pattern matches ([Section 8.8](../versions/v1.0.0-draft.md#88-out-of-band-verification))
 - MUST generate verification codes with at least 128 bits of entropy from a cryptographically secure random source; codes MUST be cryptographically unpredictable ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
 - MUST display verification codes through a channel inaccessible to the AI agent — codes MUST NOT appear in any MCP response, tool result, `_meta` field, log, error message, or diagnostic output accessible to the AI, and MUST NOT be derivable from any information available to the AI (e.g., timestamps, sequential IDs) ([Sections 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol), [8.8.4](../versions/v1.0.0-draft.md#884-channel-separation-requirements))
-- MUST treat expired verification challenges as failed ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
+- MUST bind each challenge to the caller, authorization context, agent, execution and action, enforce a finite expiry and treat expired challenges as failed ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
+- MUST authorize the verifier and enforce one-time use of the code ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
 
 **Blocking Semantics (when the adapter implements `stopped: true` behavior):**
 
@@ -654,7 +661,7 @@ Adapters that support the execution safety loop:
 
 - SHOULD return `continue: false` with the pending challenge ID for subsequent `record_execution_step` calls while a `verify` challenge is pending ([Section 8.8.3](../versions/v1.0.0-draft.md#883-blocking-semantics))
 - SHOULD re-evaluate actions normally when a `verify` challenge expires, generating a new challenge if the same action is reported again ([Section 8.8.3](../versions/v1.0.0-draft.md#883-blocking-semantics))
-- SHOULD expire verification challenges after a configurable timeout (default: 5 minutes) ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
+- SHOULD make the challenge timeout configurable (default: 5 minutes) ([Section 8.8.2](../versions/v1.0.0-draft.md#882-challenge-protocol))
 
 **Rate Limiting:**
 

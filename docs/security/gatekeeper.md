@@ -163,12 +163,14 @@ When confirmation is required:
 ```javascript
 {
   success: false,
-  error: "This operation requires confirmation",
-  errorCode: "CONFIRMATION_REQUIRED",
+  error: {
+    code: "CONFIRMATION_REQUIRED",
+    message: "This operation requires confirmation"
+  },
   confirmation: {
-    operation: "delete_user",
     message: "Are you sure you want to delete user 'alice'? This cannot be undone.",
-    token: "conf_abc123"
+    token: "conf_abc123",
+    expires_at: "2026-12-29T12:05:00Z"
   }
 }
 ```
@@ -189,10 +191,7 @@ Client confirms by including the token:
 
 ### 4.3 Session-Scoped Confirmations
 
-Confirmations MAY be cached per session (see [Section 2.3](../versions/v1.0.0-draft.md#23-session-lifecycle) of the core specification):
-- Confirmations expire after configurable timeout
-- Confirmations are scoped to specific operation
-- Session end (MCP connection termination) clears all confirmations
+The Gatekeeper checks the [server-issued token](./confirmation-tokens.md#54-session-scoped-tokens) against the authenticated caller, authorization context, operation, parameters and expiry on each retry. An independent HTTP POST can redeem a valid token. Closing a bound stdio connection or legacy session invalidates confirmations scoped to it. A client-supplied session label cannot authorize a retry.
 
 ---
 

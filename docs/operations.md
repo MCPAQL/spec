@@ -289,7 +289,7 @@ For graph traversal and relationship exploration, see [Relationship Queries](./f
 | `aggregate` | `object` | Collection READ operations with aggregation support | Named server-side summary expressions such as `count`, `group_by`, `sum`, `avg`, `min`, and `max` |
 | `first`, `after`, `last`, `before` | `number` / `string` | Cursor-paginated collection operations | Cursor-based pagination parameters |
 | `limit`, `offset`, `page`, `page_size` | `number` | Collection operations with adapter-specific pagination | Offset or page-based compatibility parameters when documented |
-| `dry_run` | `boolean` | All mutating operations | Preview without executing |
+| `dry_run` | `boolean` | All mutating operations | Preview without executing. A [saved preview](./versions/v1.0.0-draft.md#93-request-concurrency) requires a handle on commit and grants no approval. |
 
 #### 4.4.2 Shared Parameter Definitions
 
@@ -839,7 +839,7 @@ Clients MUST use `halted_at.result.error.code` to select the continuation. Prese
 
 **`CONFIRMATION_REQUIRED`**
 
-After the user confirms, submit a new batch starting with the halted operation and its confirmation token, followed by the pending operations.
+After the user confirms, submit a new batch starting with the halted operation and its confirmation token, followed by the pending operations. This can be a separate HTTP POST. The adapter MUST validate the [token's scope and expiry](./security/confirmation-tokens.md#54-session-scoped-tokens) for the halted operation alone.
 
 ```json
 {
