@@ -6,7 +6,7 @@
 
 ## Abstract
 
-This document specifies how MCP-AQL adapters integrate with the Model Context Protocol (MCP). It defines tool registration requirements, input schema composition, error mapping between protocols, progress and tool list notifications, and multi-adapter deployment patterns.
+This document specifies how MCP-AQL adapters integrate with the Model Context Protocol (MCP). It defines tool registration requirements, input and output schemas, error mapping between protocols, progress and tool list notifications, and multi-adapter deployment patterns.
 
 ---
 
@@ -41,7 +41,7 @@ MCP-AQL uses introspection for operation discovery, but an agent can only know t
 This specification covers:
 - MCP tool description templates
 - [Streamable HTTP routing](#15-streamable-http-routing) and [result caching](#16-result-caching)
-- Input schema composition rules
+- Input schema composition, [output schemas](#25-output-schema) and [safe reference resolution](#26-schema-reference-resolution)
 - Error code mapping between MCP-AQL and MCP
 - Progress notification integration for EXECUTE operations
 - [Tool list changes](#57-tool-list-changes) on wrapped MCP servers
@@ -379,13 +379,55 @@ When gating a local high-privilege server, register only the adapter with the MC
 
 The host MUST enforce the same policy on shell tools and MCP configuration changes that could bypass the adapter. See [Gatekeeper Section 8](./security/gatekeeper.md#8-local-high-privilege-mcp-servers) for endpoint permissions, deny patterns, and isolation requirements.
 
+### 2.5 Output Schema
+
+Adapters SHOULD declare [`outputSchema`](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#output-schema) on each MCP-AQL tool. For single calls, use the two branches of [`operation-result.schema.json`](../schemas/operation-result.schema.json) from [ADR-006](./adr/ADR-006-discriminated-responses.md). The discriminator is `success`. A success carries `data` and may include `warnings`. A failure carries `error` with at least `code` and `message`. The number of branches stays constant as operations change.
+
+For example, a tool that accepts only single calls can use a locally bundled schema and omit the documentation examples from registration.
+
+```javascript
+import operationResult from "../schemas/operation-result.schema.json" with { type: "json" };
+
+const { examples, ...outputSchema } = operationResult;
+function readToolDefinition(description, inputSchema) {
+  return { name: "mcp_aql_read", description, inputSchema, outputSchema };
+}
+```
+
+For tools that also accept batches, include the [batch response shapes](./operations.md#72-batch-response-format), including halted batches, in the declared schema. Bundle the relevant definitions locally and preserve the targets of internal references.
+
+When `outputSchema` is present, the adapter MUST put the [complete MCP-AQL envelope](./versions/v1.0.0-draft.md#51-discriminated-union) in `CallToolResult.structuredContent` and it MUST validate against that schema. Clients SHOULD validate this value. Adapters SHOULD also return the same JSON as text for older clients. The outer MCP fields, including [`isError`](#41-mcp-aql-to-mcp-error-mapping), sit outside the schema. For example, a recoverable failure can have `isError: false`.
+
+```json
+{
+  "resultType": "complete",
+  "structuredContent": {
+    "success": false,
+    "error": { "code": "NOT_FOUND_RESOURCE", "message": "Item not found" }
+  },
+  "content": [
+    { "type": "text", "text": "{\"success\":false,\"error\":{\"code\":\"NOT_FOUND_RESOURCE\",\"message\":\"Item not found\"}}" }
+  ],
+  "isError": false
+}
+```
+
+### 2.6 Schema Reference Resolution
+
+Apply the [normative reference limits](./versions/v1.0.0-draft.md#94-schema-reference-resolution) before compiling or validating any `inputSchema`, `outputSchema` or introspection fragment, including schemas received from an upstream server.
+
+- Keep all `$defs` internal. A reference such as `#/$defs/Item` MUST resolve inside the same schema. Implementations MUST NOT dereference external URIs, including `http:`, `https:` and `file:`. Disable external loaders even for relative paths such as `item.json` under an HTTPS `$id`.
+- Implementations MUST bound reference depth and total validation work. A depth limit alone cannot prevent amplification by many `oneOf` branches that refer to the same definition. Reject unresolved references, cycles without progress and exhausted budgets. Never substitute an unconstrained schema.
+
 ---
 
 ## 3. Input Schema Composition
 
 ### 3.1 Standard Input Schema
 
-All MCP-AQL tools MUST use this base input schema:
+All MCP-AQL tools MUST use the [flat input envelope](../schemas/operation-input.schema.json) for single calls. Under [ADR-007](./adr/ADR-007-tiered-schema-fidelity.md), adapters MUST NOT inline a per-operation union in the model-facing tool definition. Discover [parameter schemas](./introspection.md#331-parameter-schemas) for individual operations on demand.
+
+The base `inputSchema` uses MCP's default JSON Schema 2020-12 dialect.
 
 ```json
 {
@@ -530,13 +572,14 @@ Both [batch halt variants](./operations.md#752-batch-halting-recommended) return
 
 ```typescript
 function toCallToolResult(response: OperationResult): CallToolResult {
-  const content = [{
-    type: "text",
-    text: JSON.stringify(response)
-  }];
+  const result = {
+    resultType: "complete" as const,
+    structuredContent: response,
+    content: [{ type: "text" as const, text: JSON.stringify(response) }]
+  };
 
   if (response.success) {
-    return { content, isError: false };
+    return { ...result, isError: false };
   }
 
   // Determine if error is recoverable
@@ -561,7 +604,7 @@ function toCallToolResult(response: OperationResult): CallToolResult {
   const isRecoverable = recoverableErrors.includes(response.error.code);
 
   return {
-    content,
+    ...result,
     isError: !isRecoverable
   };
 }
@@ -827,6 +870,8 @@ Conforming implementations MUST:
 7. Notify clients [if and only if the adapter's tool definitions change](#572-client-notifications-and-prompt-caching)
 8. Follow the [POST header](#15-streamable-http-routing) and [native result caching](#16-result-caching) requirements when using the corresponding MCP 2026-07-28 transport and methods
 9. Follow the [cache lifetime and invalidation rules](#16-result-caching) when caching MCP-AQL results
+10. Return conforming [`structuredContent`](#25-output-schema) when declaring `outputSchema`
+11. Keep [schema references local and validation bounded](#26-schema-reference-resolution)
 
 ### 7.2 SHOULD Requirements
 
@@ -840,6 +885,7 @@ Conforming implementations SHOULD:
 6. Use [introspection-only discovery](#33-dynamic-operation-enumeration) for dynamic operation names
 7. Include both [`ttlMs` and `cacheScope`](./versions/v1.0.0-draft.md#54-cache-metadata) on successful standalone introspection and list-shaped READ results
 8. Compare [operation set versions](./versions/v1.0.0-draft.md#75-operation-set-version) for equality when refreshing a cached catalog
+9. Declare the [discriminated output schema](#25-output-schema) and include a text copy of structured results
 
 ### 7.3 MAY Requirements
 

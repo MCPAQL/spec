@@ -2,6 +2,21 @@
   "schema": "../../schemas/operation-input.schema.json",
   "tests": [
     {
+      "description": "An adapter-defined operation needs no catalog entry or params in the base schema",
+      "data": { "operation": "list_observatories" },
+      "valid": true
+    },
+    {
+      "description": "The flat envelope preserves nested UPDATE input",
+      "data": { "operation": "update_item", "params": { "item_id": "42", "input": { "price": 10 } } },
+      "valid": true
+    },
+    {
+      "description": "REJECT: params must be an object when present",
+      "data": { "operation": "get_item", "params": ["42"] },
+      "valid": false
+    },
+    {
       "description": "standalone continuation of the gated operation",
       "data": { "operation": "delete_user", "params": { "user_id": "alice" } },
       "valid": true

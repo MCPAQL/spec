@@ -1,0 +1,34 @@
+{
+  "schema": "../../schemas/introspection-response.schema.json",
+  "ref": "#/$defs/OperationDetails/properties/params_schema",
+  "tests": [
+    {
+      "description": "Object schema using the default 2020-12 dialect",
+      "data": {
+        "type": "object",
+        "properties": { "limit": { "type": "integer", "minimum": 1 } }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: a different dialect",
+      "data": { "$schema": "https://json-schema.org/draft/2019-09/schema", "type": "object" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: the fragment must describe an object",
+      "data": { "type": "array" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: the metadata array cannot stand in for a property map",
+      "data": { "type": "object", "properties": [] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a boolean required flag in place of an array of names",
+      "data": { "type": "object", "required": true },
+      "valid": false
+    }
+  ]
+}

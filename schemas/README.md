@@ -23,6 +23,8 @@ This directory contains the formal JSON Schema definitions for the MCP-AQL proto
 
 All schemas use JSON Schema 2020-12 draft. When the MCPAQL website is deployed, they will be published at `https://mcpaql.org/schemas/`.
 
+For MCP tool registration, use the flat [operation input](./operation-input.schema.json) and the [shared output envelope](../docs/mcp-integration.md#25-output-schema). [ADR-007](../docs/adr/ADR-007-tiered-schema-fidelity.md) reserves full operation unions for offline validation and code generation.
+
 ### Validating Requests
 
 ```javascript
@@ -111,8 +113,10 @@ Fields prefixed with underscore (`_meta`, `_debug`) are reserved for protocol-le
 
 Responses to `introspect` operation queries:
 - `operations` - List available operations with semantic categories and endpoint families
-- `operation` - Get details for single operation
+- `operation` - Get details for one operation, including `parameters` and an optional [`params_schema`](../docs/introspection.md#331-parameter-schemas)
 - `types` - List adapter-defined types
+
+Validate the embedded fragment separately from the response. Apply the [reference limits](../docs/versions/v1.0.0-draft.md#94-schema-reference-resolution) with the fragment as the root.
 
 ### Danger Level
 

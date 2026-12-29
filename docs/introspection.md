@@ -178,6 +178,7 @@ interface OperationDetails {
   description: string;             // Detailed description
   permissions: EndpointPermissions;
   parameters: ParameterInfo[];     // Parameter definitions (see note below)
+  params_schema?: object;          // JSON Schema 2020-12 for resolved parameter values
   returns: TypeInfo;               // Return type information
   examples: OperationExample[];    // Example invocations
   computed_fields?: ComputedFieldInfo[];
@@ -220,6 +221,18 @@ interface RelationshipCapabilities {
 ```
 
 > **Terminology Note:** The `parameters` array here describes the definitions of accepted parameters. At request time, callers provide parameter values via the `params` object (see [Section 4.1 of the normative spec](versions/v1.0.0-draft.md#41-standard-request-structure)). The keys of `params` correspond to the `name` field of each `ParameterInfo` entry.
+
+#### 3.3.1 Parameter Schemas
+
+Under [ADR-007](./adr/ADR-007-tiered-schema-fidelity.md), a [named operation lookup](#42-getting-operation-details) MAY include `params_schema` alongside `parameters`. The fragment applies to that operation's [resolved parameters](./versions/v1.0.0-draft.md#42-parameter-resolution). A client can validate those values without loading the schemas for other operations.
+
+Generate both views from one operation definition following [Section 7.3.1 of the normative specification](./versions/v1.0.0-draft.md#731-parameter-schemas).
+
+- Map each `name` to a key in `properties`. Collect the names marked `required: true` in the object's `required` array.
+- Copy applicable constraints such as `enum`, `minimum`, `maximum` and `pattern` to the corresponding property. Describe adapter-defined types with JSON Schema primitives or local `$defs`. Keep hints such as `sensitive` in `parameters`.
+- Keep `parameters` complete even when the fragment adds cross-field rules. Omit the fragment for older validators that reject unknown fields. Clients can continue to use the array alone.
+
+The [response schema](../schemas/introspection-response.schema.json) checks the fragment's outer shape. Before using a fragment, validate it separately as JSON Schema 2020-12 with [local references and bounded resolution](./mcp-integration.md#26-schema-reference-resolution).
 
 ### 3.4 ParameterInfo
 
@@ -567,6 +580,23 @@ Clients can compare this value with their [cached version](#73-caching-recommend
           "description": "Additional metadata"
         }
       ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "entity_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "entity_type": { "type": "string", "enum": ["resource", "item", "config", "workflow"] },
+          "description": { "type": "string", "maxLength": 500 },
+          "priority": { "type": "integer", "default": 5, "minimum": 1, "maximum": 10 },
+          "metadata": { "type": "object" }
+        },
+        "required": ["entity_name", "entity_type", "description"],
+        "additionalProperties": false
+      },
       "returns": {
         "name": "Entity",
         "kind": "object",
@@ -577,9 +607,9 @@ Clients can compare this value with their [cached version](#73-caching-recommend
           "description": "Create a resource entity",
           "request": {
             "operation": "create_entity",
-            "element_type": "resource",
             "params": {
               "entity_name": "MyResource",
+              "entity_type": "resource",
               "description": "A sample resource"
             }
           }
@@ -1038,6 +1068,7 @@ Conforming implementations MAY:
 4. Provide filtering/pagination for large operation lists
 5. Include utility methods for documentation generation
 6. Support field selection on introspection responses
+7. Include a [parameter schema](#331-parameter-schemas) in named operation details alongside `parameters`
 
 ---
 
