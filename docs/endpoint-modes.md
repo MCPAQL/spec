@@ -478,6 +478,8 @@ All modes MUST:
 
 ## 7. Tool Registration
 
+An MCP 2026-07-28 server can advertise each complete set of five CRUDE tools through the [CRUDE extension](./mcp-integration.md#17-crude-extension-negotiation). A unified tool or an alternate family such as `query` does not qualify on its own. Every mode retains standard MCP tool registration and introspection.
+
 ### 7.1 MCP Tool Annotations
 
 Adapters SHOULD include MCP tool annotations to hint at operation safety.

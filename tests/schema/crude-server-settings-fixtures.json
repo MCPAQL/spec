@@ -1,0 +1,51 @@
+{
+  "schema": "../../schemas/crude-extension.schema.json",
+  "ref": "#/$defs/ServerSettings",
+  "tests": [
+    {
+      "description": "Custom tool names need no shared prefix",
+      "data": {
+        "revision": "1.0.0",
+        "adapters": [
+          { "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: the client settings alone do not declare a server",
+      "data": { "revision": "1.0.0" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: no groups",
+      "data": { "revision": "1.0.0", "adapters": [] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: incomplete group missing EXECUTE",
+      "data": {
+        "revision": "1.0.0",
+        "adapters": [
+          { "create": "add", "read": "list", "update": "edit", "delete": "remove" }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: missing tool name",
+      "data": {
+        "revision": "1.0.0",
+        "adapters": [
+          { "create": "add", "read": "", "update": "edit", "delete": "remove", "execute": "run" }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a single endpoint cannot stand in for CRUDE",
+      "data": { "revision": "1.0.0", "adapters": [{ "single": "mcp_aql" }] },
+      "valid": false
+    }
+  ]
+}

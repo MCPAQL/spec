@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mcpaql.org/schemas/crude-extension.schema.json",
+  "title": "MCP-AQL CRUDE extension declarations",
+  "description": "Checks a positive declaration of org.mcpaql/crude 1.x in an MCP 2026-07-28 server/discover result or a request's params._meta. Absence of a declaration is valid for ordinary MCP tools.",
+  "oneOf": [
+    { "$ref": "#/$defs/DiscoverResult" },
+    { "$ref": "#/$defs/RequestMeta" }
+  ],
+  "$defs": {
+    "Revision": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Compatible extension release, independent of MCP and MCP-AQL versions."
+    },
+    "ToolName": { "type": "string", "minLength": 1 },
+    "Adapter": {
+      "type": "object",
+      "description": "Check all names for uniqueness across adapters and membership in the caller's tools/list separately.",
+      "required": ["create", "read", "update", "delete", "execute"],
+      "properties": {
+        "create": { "$ref": "#/$defs/ToolName" },
+        "read": { "$ref": "#/$defs/ToolName" },
+        "update": { "$ref": "#/$defs/ToolName" },
+        "delete": { "$ref": "#/$defs/ToolName" },
+        "execute": { "$ref": "#/$defs/ToolName" }
+      },
+      "additionalProperties": false
+    },
+    "ServerSettings": {
+      "type": "object",
+      "required": ["revision", "adapters"],
+      "properties": {
+        "revision": { "$ref": "#/$defs/Revision" },
+        "adapters": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/Adapter" }
+        }
+      }
+    },
+    "ClientSettings": {
+      "type": "object",
+      "required": ["revision"],
+      "properties": {
+        "revision": { "$ref": "#/$defs/Revision" },
+        "adapters": false
+      }
+    },
+    "DiscoverResult": {
+      "type": "object",
+      "required": ["resultType", "supportedVersions", "capabilities", "ttlMs", "cacheScope"],
+      "properties": {
+        "resultType": { "const": "complete" },
+        "supportedVersions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "contains": { "const": "2026-07-28" }
+        },
+        "ttlMs": { "type": "integer", "minimum": 0 },
+        "cacheScope": { "enum": ["private", "public"] },
+        "capabilities": {
+          "type": "object",
+          "required": ["tools", "extensions"],
+          "properties": {
+            "tools": { "type": "object" },
+            "extensions": {
+              "type": "object",
+              "required": ["org.mcpaql/crude"],
+              "properties": { "org.mcpaql/crude": { "$ref": "#/$defs/ServerSettings" } },
+              "additionalProperties": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "RequestMeta": {
+      "type": "object",
+      "required": ["io.modelcontextprotocol/protocolVersion", "io.modelcontextprotocol/clientCapabilities"],
+      "properties": {
+        "io.modelcontextprotocol/protocolVersion": { "const": "2026-07-28" },
+        "io.modelcontextprotocol/clientCapabilities": {
+          "type": "object",
+          "required": ["extensions"],
+          "properties": {
+            "extensions": {
+              "type": "object",
+              "required": ["org.mcpaql/crude"],
+              "properties": { "org.mcpaql/crude": { "$ref": "#/$defs/ClientSettings" } },
+              "additionalProperties": { "type": "object" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "resultType": "complete",
+      "supportedVersions": ["2026-07-28"],
+      "capabilities": {
+        "tools": {},
+        "extensions": {
+          "org.mcpaql/crude": {
+            "revision": "1.0.0",
+            "adapters": [
+              {
+                "create": "github_mcp_aql_create",
+                "read": "github_mcp_aql_read",
+                "update": "github_mcp_aql_update",
+                "delete": "github_mcp_aql_delete",
+                "execute": "github_mcp_aql_execute"
+              }
+            ]
+          }
+        }
+      },
+      "ttlMs": 30000,
+      "cacheScope": "private"
+    },
+    {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": { "org.mcpaql/crude": { "revision": "1.0.0" } }
+      }
+    }
+  ]
+}

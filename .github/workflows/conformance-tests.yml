@@ -10,10 +10,12 @@ on:
       - 'package.json'
       - 'scripts/run-conformance-tests.mjs'
       - 'schemas/batch-operation.schema.json'
+      - 'schemas/crude-extension.schema.json'
       - 'schemas/introspection-response.schema.json'
       - 'schemas/operation-result.schema.json'
       - 'tests/conformance/**/*.json'
       - 'tests/conformance/**/*.md'
+      - 'tests/conformance/**/*.test.mjs'
       - '.github/workflows/conformance-tests.yml'
   pull_request:
     paths:
@@ -21,10 +23,12 @@ on:
       - 'package.json'
       - 'scripts/run-conformance-tests.mjs'
       - 'schemas/batch-operation.schema.json'
+      - 'schemas/crude-extension.schema.json'
       - 'schemas/introspection-response.schema.json'
       - 'schemas/operation-result.schema.json'
       - 'tests/conformance/**/*.json'
       - 'tests/conformance/**/*.md'
+      - 'tests/conformance/**/*.test.mjs'
       - '.github/workflows/conformance-tests.yml'
 
 jobs:

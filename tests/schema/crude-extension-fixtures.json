@@ -1,0 +1,126 @@
+{
+  "schema": "../../schemas/crude-extension.schema.json",
+  "tests": [
+    {
+      "description": "Two complete groups on one server, unrelated extensions and native cache hints",
+      "data": {
+        "resultType": "complete",
+        "supportedVersions": ["2026-07-28", "2025-11-25"],
+        "capabilities": {
+          "tools": { "listChanged": true },
+          "extensions": {
+            "com.example/export": {},
+            "org.mcpaql/crude": {
+              "revision": "1.2.0",
+              "adapters": [
+                { "create": "a_create", "read": "a_read", "update": "a_update", "delete": "a_delete", "execute": "a_execute" },
+                { "create": "b_create", "read": "b_read", "update": "b_update", "delete": "b_delete", "execute": "b_execute" }
+              ]
+            }
+          }
+        },
+        "ttlMs": 0,
+        "cacheScope": "public"
+      },
+      "valid": true
+    },
+    {
+      "description": "Client supports a compatible minor revision alongside progress and unknown settings",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "1.3.1", "future": true } }
+        },
+        "progressToken": "p1"
+      },
+      "valid": true
+    },
+    {
+      "description": "An unaware client makes no CRUDE claim, but can still use MCP tools",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {}
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: the dotted project name lacks the mandatory MCP prefix separator",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql.crude": { "revision": "1.0.0" } }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: extensions placed directly on request metadata instead of inside clientCapabilities",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "extensions": { "org.mcpaql/crude": { "revision": "1.0.0" } }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: adapter flags cannot replace a client declaration",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "batch": true } }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a client cannot provide server bindings",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "1.0.0", "adapters": [] } }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: an unsupported major revision does not establish 1.x support",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "2.0.0" } }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: an MCP protocol date cannot serve as the extension revision",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "2026-07-28" } }
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: discovery cache hints belong directly on result",
+      "data": {
+        "resultType": "complete",
+        "supportedVersions": ["2026-07-28"],
+        "capabilities": {
+          "tools": {},
+          "extensions": {
+            "org.mcpaql/crude": {
+              "revision": "1.0.0",
+              "adapters": [
+                { "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }
+              ]
+            }
+          }
+        },
+        "_meta": { "ttlMs": 30000, "cacheScope": "private" }
+      },
+      "valid": false
+    }
+  ]
+}

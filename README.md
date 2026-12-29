@@ -120,6 +120,7 @@ The savings scale with adapter complexity - the more operations your adapter sup
 | [Specification v1.0.0-draft](docs/versions/v1.0.0-draft.md) | Current working draft |
 | [CRUDE Pattern](docs/crude-pattern.md) | Standard semantic-endpoint profile |
 | [Endpoint Modes](docs/endpoint-modes.md) | CRUDE, semantic-endpoint, and single endpoint configuration |
+| [MCP Integration](docs/mcp-integration.md#17-crude-extension-negotiation) | Optional CRUDE extension discovery and fallback to standard MCP tools |
 | [Introspection](docs/introspection.md) | Discovery system specification |
 | [Operations Guide](docs/operations.md) | Operation design patterns |
 | [Collection Querying](docs/features/collection-querying.md) | Preferred query contract for list/search/query operations |

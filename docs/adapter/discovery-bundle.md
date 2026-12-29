@@ -118,7 +118,7 @@ The discovery bundle does **not**:
 Interrogators SHOULD default to non-side-effecting capture:
 
 - Use the [Streamable HTTP headers](../mcp-integration.md#15-streamable-http-routing) on each POST, including `MCP-Protocol-Version: 2026-07-28`.
-- Optionally send `Mcp-Method: server/discover` for server identity and capabilities.
+- Optionally send `Mcp-Method: server/discover` for server information and capabilities. A [CRUDE declaration](../mcp-integration.md#171-server-declaration) identifies endpoint groups without probing them. It grants no permission to invoke a tool.
 - Send `Mcp-Method: tools/list` to fetch the tool definitions. Omit `Mcp-Name` for both discovery methods.
 - Follow every `nextCursor` until the field is absent. Apply the [cache scope and freshness rules](../mcp-integration.md#16-result-caching) when reusing pages.
 - Avoid tool execution unless the operator explicitly opts into safe probes.

@@ -1,0 +1,109 @@
+{
+  "implementation": "crude-extension-gated",
+  "version": "1.0.0",
+  "spec_version": "1.0.0-draft",
+  "expected_level": 1,
+  "expected_exit_code": 1,
+  "expected_categories": { "Endpoint Binding": "PASS", "CRUDE Extension": "FAIL" },
+  "endpoint_modes": ["semantic"],
+  "crude_extension": {
+    "discover_result": {
+      "resultType": "complete",
+      "supportedVersions": ["2026-07-28"],
+      "capabilities": {
+        "tools": {},
+        "extensions": {
+          "org.mcpaql/crude": {
+            "revision": "1.0.0",
+            "adapters": [
+              { "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }
+            ]
+          }
+        }
+      },
+      "ttlMs": 0,
+      "cacheScope": "private"
+    },
+    "compatible": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "1.0.0" } }
+        }
+      },
+      "tool_names": ["add", "list", "edit", "remove", "run"],
+      "read_results": {
+        "list": {
+          "success": true,
+          "data": {
+            "operations": [
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "unaware": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {}
+      },
+      "tool_names": ["add", "list", "edit", "remove"],
+      "read_results": {
+        "list": {
+          "success": true,
+          "data": {
+            "operations": [
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "incompatible": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "2.0.0" } }
+        }
+      },
+      "tool_names": ["add", "list", "edit", "remove", "run"],
+      "read_results": {
+        "list": {
+          "success": true,
+          "data": {
+            "operations": [
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "introspection": {
+    "operations_list": {
+      "success": true,
+      "data": {
+        "operations": [
+          { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+        ]
+      }
+    },
+    "types_list": { "success": true, "data": { "types": [] } }
+  },
+  "endpoint_binding_tests": [
+    {
+      "operation": "delete_widget",
+      "actual_endpoint": "read",
+      "handler_calls": 0,
+      "side_effects": 0,
+      "response": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'delete_widget' requires endpoint 'delete' but arrived on 'read'"
+        }
+      }
+    }
+  ]
+}
