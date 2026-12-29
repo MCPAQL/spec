@@ -6,6 +6,10 @@ This directory contains proposals for changes to the MCP-AQL specification.
 
 Proposals are the file-based form of RFCs (Request for Comments) that describe significant changes to the MCP-AQL protocol. They follow the [RFC Process](../docs/process/rfc-process.md) and provide a structured mechanism for discussing and reviewing changes before they are incorporated into the specification.
 
+## Drafts
+
+- [CRUDE tool discovery for MCP-AQL](./draft-crude-extension.md) — Extensions Track submission with a [conformance inventory and gap matrix](../tests/conformance/extensions/README.md).
+
 ## Proposal Process
 
 1. **Create a Proposal**

@@ -6,13 +6,16 @@ on:
       - main
       - develop
     paths:
-      - 'docs/conformance-testing.md'
+      - 'SPEC_VERSION'
+      - 'docs/**/*.md'
+      - 'proposals/draft-crude-extension.md'
       - 'package.json'
       - 'scripts/run-conformance-tests.mjs'
       - 'scripts/safety-layer.mjs'
       - 'schemas/batch-operation.schema.json'
       - 'schemas/crude-extension.schema.json'
       - 'schemas/introspection-response.schema.json'
+      - 'schemas/operation-input.schema.json'
       - 'schemas/operation-result.schema.json'
       - 'tests/conformance/**/*.json'
       - 'tests/conformance/**/*.md'
@@ -20,13 +23,16 @@ on:
       - '.github/workflows/conformance-tests.yml'
   pull_request:
     paths:
-      - 'docs/conformance-testing.md'
+      - 'SPEC_VERSION'
+      - 'docs/**/*.md'
+      - 'proposals/draft-crude-extension.md'
       - 'package.json'
       - 'scripts/run-conformance-tests.mjs'
       - 'scripts/safety-layer.mjs'
       - 'schemas/batch-operation.schema.json'
       - 'schemas/crude-extension.schema.json'
       - 'schemas/introspection-response.schema.json'
+      - 'schemas/operation-input.schema.json'
       - 'schemas/operation-result.schema.json'
       - 'tests/conformance/**/*.json'
       - 'tests/conformance/**/*.md'
