@@ -166,15 +166,17 @@ A failed operation MUST return:
 
 ### 3.4 Response Metadata
 
-Implementations MAY include metadata in responses:
+Implementations MAY include metadata in responses. For successful standalone `introspect` calls and READ operations returning collections, adapters SHOULD include [both cache hints](./versions/v1.0.0-draft.md#54-cache-metadata). For example, this list can be reused for 15 seconds within the same authorization context.
 
 ```json
 {
   "success": true,
-  "data": { "id": "item_1" },
+  "data": { "items": [{ "id": "item_1" }] },
   "_meta": {
     "request_id": "req_abc123",
-    "duration_ms": 42
+    "duration_ms": 42,
+    "ttlMs": 15000,
+    "cacheScope": "private"
   }
 }
 ```

@@ -208,6 +208,12 @@ All error codes define a **message format** template that implementations SHOULD
 - The message prefix MUST match the error category (e.g., `VALIDATION_` codes start with the validation context, `NOT_FOUND_` codes reference what was not found)
 - Implementations MAY substitute the target API's error message when it provides more specific context, but SHOULD prefer the template format for consistency
 
+#### 4.2.1 MCP Protocol Errors
+
+The [reserved JSON-RPC codes](./mcp-integration.md#42-mcp-json-rpc-error-codes) use a separate error channel. In [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/resources), `-32602` covers both invalid parameters and a missing resource on `resources/read`. Clients should check the method and error details and still recognize the historical MCP code `-32002` on older servers.
+
+MCP-AQL never used `-32002` for domain errors. A target API's 404 still travels in-band in `CallToolResult` content as `success: false` with `error.code` set to [`NOT_FOUND_RESOURCE`](#49-not_found_resource), following [ADR-006](./adr/ADR-006-discriminated-responses.md).
+
 ### 4.3 VALIDATION_MISSING_PARAM
 
 **When used:** A required parameter was not provided in the request.

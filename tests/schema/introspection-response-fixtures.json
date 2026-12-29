@@ -1,0 +1,58 @@
+{
+  "schema": "../../schemas/introspection-response.schema.json",
+  "tests": [
+    {
+      "description": "Legacy introspection response without cache hints",
+      "data": { "success": true, "data": { "types": [] } },
+      "valid": true
+    },
+    {
+      "description": "Public operations list with protocol metadata separate from freshness",
+      "data": {
+        "success": true,
+        "data": { "_protocol": { "version": "1.0.0" }, "operations": [] },
+        "_meta": { "ttlMs": 30000, "cacheScope": "public" }
+      },
+      "valid": true
+    },
+    {
+      "description": "Immediately stale private detail lookup",
+      "data": {
+        "success": true,
+        "data": { "operation": null },
+        "_meta": { "ttlMs": 0, "cacheScope": "private" }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: negative TTL",
+      "data": { "success": true, "data": { "types": [] }, "_meta": { "ttlMs": -1, "cacheScope": "private" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: fractional TTL",
+      "data": { "success": true, "data": { "types": [] }, "_meta": { "ttlMs": 0.5, "cacheScope": "public" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: unknown scope",
+      "data": { "success": true, "data": { "types": [] }, "_meta": { "ttlMs": 1, "cacheScope": "session" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: TTL without scope",
+      "data": { "success": true, "data": { "types": [] }, "_meta": { "ttlMs": 1 } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: scope without TTL",
+      "data": { "success": true, "data": { "types": [] }, "_meta": { "cacheScope": "private" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: native MCP cache fields on the MCP-AQL wrapper",
+      "data": { "success": true, "data": { "types": [] }, "ttlMs": 1, "cacheScope": "public" },
+      "valid": false
+    }
+  ]
+}

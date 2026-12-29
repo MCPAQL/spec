@@ -30,7 +30,7 @@ MCP-AQL is a protocol layer that sits atop the Model Context Protocol. This spec
 
 - Clients can discover MCP-AQL operations through standard MCP tool registration
 - Error handling is consistent across both protocol layers
-- Multiple MCP-AQL adapters can coexist in a single MCP session
+- Multiple MCP-AQL adapters can coexist in one host
 
 ### 1.2 The Bootstrap Problem
 
@@ -40,6 +40,7 @@ MCP-AQL uses introspection for operation discovery, but an agent can only know t
 
 This specification covers:
 - MCP tool description templates
+- [Streamable HTTP routing](#15-streamable-http-routing) and [result caching](#16-result-caching)
 - Input schema composition rules
 - Error code mapping between MCP-AQL and MCP
 - Progress notification integration for EXECUTE operations
@@ -49,6 +50,45 @@ This specification covers:
 ### 1.4 Relationship to MCP
 
 MCP-AQL adapters are MCP servers that expose operations through semantic endpoint families or a single unified endpoint. The standard CRUDE profile is one semantic-endpoint pattern, but adapters MAY define alternate semantic endpoint families that better match the target domain. All MCP transport and lifecycle requirements apply. This specification defines additional requirements specific to MCP-AQL tool registration and error handling.
+
+[MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog) formally deprecates Roots, Sampling, and MCP Logging. MCP-AQL has no normative dependency on any of the three. Adapters can omit them and still meet all MCP-AQL requirements, including audit logging.
+
+### 1.5 Streamable HTTP Routing
+
+For every JSON-RPC request sent by POST over [MCP 2026-07-28 Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), clients MUST set `Mcp-Method` to the JSON-RPC `method`. They MUST also send `Mcp-Name` for the three named methods below. The required `MCP-Protocol-Version: 2026-07-28` header mirrors `params._meta["io.modelcontextprotocol/protocolVersion"]`.
+
+| `Mcp-Method` | Required `Mcp-Name` value |
+|--------------|---------------------------|
+| `tools/call` | `params.name`, the registered tool name including any adapter prefix |
+| `prompts/get` | `params.name`, the prompt name |
+| `resources/read` | `params.uri`, the resource URI |
+| `tools/list`, `server/discover` and other methods | Omit `Mcp-Name` |
+
+For example, an `introspect` call through the READ endpoint sends `Mcp-Method: tools/call` and `Mcp-Name: mcp_aql_read`. A gateway can route or rate-limit that endpoint without parsing JSON. The inner `params.arguments.operation` still requires [endpoint validation](./versions/v1.0.0-draft.md#62-operation-routing) and authorization at dispatch. An adapter calling a wrapped MCP server MUST derive the headers from the outgoing request, since the upstream tool may have a different name.
+
+Use MCP's `=?base64?...?=` encoding for names or URIs that are unsafe as plain ASCII header values or already match that pattern. Servers processing the body MUST compare decoded values case-sensitively against the corresponding JSON fields. They MUST reject missing, malformed or mismatched required headers before dispatch with HTTP 400 and JSON-RPC `-32020` (`HeaderMismatch`). These headers do not apply to stdio.
+
+### 1.6 Result Caching
+
+Under the [MCP 2026-07-28 caching rules](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching), servers MUST include both `ttlMs` and `cacheScope` directly on each complete result of `server/discover`, `tools/list`, `prompts/list`, `resources/list`, `resources/templates/list` and `resources/read`. For example, a final `tools/list` page can return this JSON-RPC `result` object.
+
+```json
+{
+  "resultType": "complete",
+  "tools": [],
+  "ttlMs": 30000,
+  "cacheScope": "private"
+}
+```
+
+MCP excludes `tools/call` from that list. For successful `introspect` queries and list-shaped READ operations, MCP-AQL adopts the same pair in the [operation result's `_meta`](./versions/v1.0.0-draft.md#54-cache-metadata), alongside `data` inside the serialized `CallToolResult` content. This lets an MCP-AQL client reuse a catalog independently of the endpoint definitions in `tools/list`. A generic proxy cannot infer that a tool call is cacheable from its name.
+
+- `ttlMs` is a nonnegative integer in milliseconds from receipt. At expiry, refetch on next use. Zero means immediately stale.
+- `cacheScope` is `"private"` for results restricted to the same authorization context. Use `"public"` only when any caller may see the same result. Shared caches may serve public results even if the original request was authenticated.
+- Key entries by server, method and all result-affecting parameters, including the cursor. Each page has its own TTL. Servers MUST use the same scope across pages. A relevant change notification invalidates cached results immediately, even within the TTL.
+- Never cache interim `input_required` results or results of retries carrying `inputResponses` or `requestState`.
+
+These hints reduce wire traffic and refetch costs. They do not change schema fidelity or the number of tokens needed to present a schema to the model. See [introspection caching](./introspection.md#73-caching-recommendations) and [prompt caching](#572-client-notifications-and-prompt-caching).
 
 ---
 
@@ -247,7 +287,7 @@ Adapters MAY use semantically explicit tool names such as `mcp_aql_discover`, `m
 
 #### 2.2.2 Custom Tool Name Prefixes
 
-When multiple MCP-AQL adapters are deployed in a single session, tool names MUST be disambiguated. See [Section 6](#6-multi-adapter-deployment) for details.
+When a host uses multiple MCP-AQL adapters, tool names MUST be disambiguated. See [Section 6](#6-multi-adapter-deployment) for details.
 
 ### 2.3 MCP Tool Annotations
 
@@ -518,16 +558,21 @@ function toCallToolResult(response: OperationResult): CallToolResult {
 
 ### 4.2 MCP JSON-RPC Error Codes
 
-MCP JSON-RPC errors (-32600 to -32603) are reserved for transport and protocol-level failures. MCP-AQL adapters MUST NOT use these codes for domain-level errors.
+[JSON-RPC 2.0](https://www.jsonrpc.org/specification) reserves `-32768` through `-32000` for predefined errors, including a server-error range that [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/index) divides into two blocks. MCP-AQL adapters MUST NOT use these codes for domain errors.
 
 | JSON-RPC Code | Description | When Used |
 |---------------|-------------|-----------|
-| -32600 | Invalid Request | Malformed JSON-RPC request |
-| -32601 | Method not found | Unknown MCP method |
-| -32602 | Invalid params | Invalid MCP method parameters |
-| -32603 | Internal error | MCP server internal error |
+| `-32700` | Parse error | Invalid JSON |
+| `-32600` | Invalid request | Malformed JSON-RPC request |
+| `-32601` | Method not found | Unknown MCP method |
+| `-32602` | Invalid params | Invalid MCP method parameters, including a missing resource on `resources/read` since MCP 2026-07-28 |
+| `-32603` | Internal error | MCP server internal error |
+| `-32099` through `-32020` | MCP reserved | Protocol-defined errors such as [`HeaderMismatch`](#15-streamable-http-routing) |
+| `-32019` through `-32000` | Legacy server errors | No new allocations. Earlier MCP revisions used `-32002` for a missing resource. |
 
-Domain-level errors (validation, not found, permission) MUST be returned as `CallToolResult` with `success: false`, not as JSON-RPC errors.
+MCP 2026-07-28 servers MUST NOT emit `-32002`. For [MCP resource reads](https://modelcontextprotocol.io/specification/2026-07-28/server/resources), clients SHOULD still accept that historical code from older servers. Use the originating method and error details to interpret `-32602`. That code alone cannot distinguish an unknown URI from malformed parameters.
+
+MCP-AQL never assigned `-32002` to a domain error, so the change requires no migration. Under [ADR-006](./adr/ADR-006-discriminated-responses.md) and [Section 4.1](#41-mcp-aql-to-mcp-error-mapping), adapters MUST return domain errors in-band as `CallToolResult` content with `success: false` and a string code such as [`NOT_FOUND_RESOURCE`](./error-codes.md#49-not_found_resource).
 
 ### 4.3 HTTP Status to MCP-AQL Error Mapping
 
@@ -632,13 +677,13 @@ READ, CREATE, UPDATE, and DELETE operations MAY emit progress notifications for 
 
 ### 5.6 Batch Progress
 
-Use the request's `progressToken` for the [entire batch](./operations.md#76-batch-progress). For N operations, adapters SHOULD keep `total` fixed at N. The [MCP progress specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/progress) requires each notification for that token to increase `progress` strictly. Forwarding per-operation percentages that reset at the next operation violates this rule.
+Use the request's `progressToken` for the [entire batch](./operations.md#76-batch-progress). For N operations, adapters SHOULD keep `total` fixed at N. The [MCP progress specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/progress) requires each notification for that token to increase `progress` strictly. Forwarding per-operation percentages that reset at the next operation violates this rule.
 
 For finer updates, add the fraction of the current operation completed to the count of completed operations. For example, halfway through the second operation, report `progress: 1.5`. Suppress any update that would repeat or decrease the last value.
 
 ### 5.7 Tool List Changes
 
-An adapter acts as a client of the wrapped server and as a server to its own clients. Each connection has its own [MCP tools capability](https://modelcontextprotocol.io/specification/2025-11-25/server/tools). The [dynamic operation set rules](./versions/v1.0.0-draft.md#74-dynamic-operation-sets) apply across the two connections.
+An adapter acts as a client of the wrapped server and as a server to its own clients. Each server advertises its own [MCP tools capability](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). In MCP 2026-07-28, clients opt in to tool list changes via `subscriptions/listen`. The [dynamic operation set rules](./versions/v1.0.0-draft.md#74-dynamic-operation-sets) apply on both sides of the adapter.
 
 #### 5.7.1 Upstream Refresh
 
@@ -667,7 +712,7 @@ When a host places discrete MCP tools at the start of a prompt, changing one def
 
 ### 6.1 The Collision Problem
 
-When multiple MCP-AQL adapters are deployed in a single MCP session, tool names may collide. Two adapters both registering `mcp_aql_read` or `mcp_aql_query` creates ambiguity.
+When a host uses multiple MCP-AQL adapters, tool names may collide. Two adapters both registering `mcp_aql_read` or `mcp_aql_query` creates ambiguity.
 
 ### 6.2 Tool Name Prefixing
 
@@ -769,6 +814,7 @@ Conforming implementations MUST:
 5. Use unique tool names when multiple adapters are deployed
 6. Refresh [dynamic operation sets](#571-upstream-refresh) atomically and preserve in-flight calls
 7. Notify clients [if and only if the adapter's tool definitions change](#572-client-notifications-and-prompt-caching)
+8. Follow the [POST header](#15-streamable-http-routing) and [native result caching](#16-result-caching) requirements when using the corresponding MCP 2026-07-28 transport and methods
 
 ### 7.2 SHOULD Requirements
 
@@ -780,6 +826,7 @@ Conforming implementations SHOULD:
 4. Emit progress notifications for long-running EXECUTE operations
 5. Map HTTP errors to MCP-AQL error codes consistently
 6. Use [introspection-only discovery](#33-dynamic-operation-enumeration) for dynamic operation names
+7. Include [cache metadata](./versions/v1.0.0-draft.md#54-cache-metadata) on successful standalone introspection and list-shaped READ results
 
 ### 7.3 MAY Requirements
 
@@ -798,4 +845,4 @@ Conforming implementations MAY:
 - [Endpoint Modes Specification](endpoint-modes.md)
 - [Operations Specification](operations.md)
 - [Structured Error Codes Specification](error-codes.md)
-- [Model Context Protocol Specification](https://spec.modelcontextprotocol.io/)
+- [Model Context Protocol Specification](https://modelcontextprotocol.io/specification/2026-07-28)

@@ -47,7 +47,7 @@
         },
         "_meta": {
           "type": "object",
-          "description": "Response metadata (request ID, timing, etc.)",
+          "description": "Response metadata, including optional cache hints for introspection and list-shaped READ results.",
           "properties": {
             "request_id": {
               "type": "string",
@@ -57,7 +57,21 @@
               "type": "number",
               "description": "Request processing time in milliseconds",
               "minimum": 0
+            },
+            "ttlMs": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Freshness in milliseconds from receipt. Zero means immediately stale."
+            },
+            "cacheScope": {
+              "type": "string",
+              "enum": ["public", "private"],
+              "description": "Private entries may only be reused within the same authorization context."
             }
+          },
+          "dependentRequired": {
+            "ttlMs": ["cacheScope"],
+            "cacheScope": ["ttlMs"]
           },
           "additionalProperties": true
         },
@@ -190,6 +204,11 @@
     }
   ],
   "examples": [
+    {
+      "success": true,
+      "data": { "items": [] },
+      "_meta": { "ttlMs": 60000, "cacheScope": "public" }
+    },
     {
       "success": true,
       "data": {

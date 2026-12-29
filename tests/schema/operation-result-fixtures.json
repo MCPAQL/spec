@@ -2,6 +2,35 @@
   "schema": "../../schemas/operation-result.schema.json",
   "tests": [
     {
+      "description": "A private list page can include both cache hints and request metadata",
+      "data": {
+        "success": true,
+        "data": { "items": [] },
+        "_meta": { "request_id": "req-1", "ttlMs": 0, "cacheScope": "private" }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: list TTL without a scope",
+      "data": { "success": true, "data": [], "_meta": { "ttlMs": 10 } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: list scope without a TTL",
+      "data": { "success": true, "data": [], "_meta": { "cacheScope": "public" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: negative list TTL",
+      "data": { "success": true, "data": [], "_meta": { "ttlMs": -1, "cacheScope": "private" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: unknown list cache scope",
+      "data": { "success": true, "data": [], "_meta": { "ttlMs": 100, "cacheScope": "shared" } },
+      "valid": false
+    },
+    {
       "description": "Endpoint mismatch with the assigned and receiving families",
       "data": {
         "success": false,

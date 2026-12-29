@@ -130,12 +130,13 @@ All introspection is performed through the `introspect` operation as a READ-cate
 
 ### 3.1 Standard Response Wrapper
 
-All introspection responses MUST follow the standard MCP-AQL discriminated response format:
+All introspection responses MUST follow the standard MCP-AQL discriminated response format. Successful list and detail responses can include [cache metadata](#73-caching-recommendations) alongside `data`.
 
 ```javascript
 // Success response
 {
   success: true,
+  _meta: { ttlMs: 30000, cacheScope: "private" },
   data: {
     // Introspection-specific payload
   }
@@ -339,6 +340,7 @@ interface TypeDetails extends TypeInfo {
 ```json
 {
   "success": true,
+  "_meta": { "ttlMs": 30000, "cacheScope": "private" },
   "data": {
     "_protocol": {
       "version": "1.0.0-alpha.1",
@@ -896,13 +898,16 @@ Step 3: Execute operation
 
 ### 7.3 Caching Recommendations
 
-A **session** is the lifetime of a single MCP connection (see [Section 2.3](versions/v1.0.0-draft.md#23-session-lifecycle) of the core specification).
+Use [MCP-AQL cache metadata](./versions/v1.0.0-draft.md#54-cache-metadata) for both `operations` and `types`, including named lookups. In the [operations example](#41-listing-all-operations), the client can reuse the same caller's list for 30 seconds after receipt. A detail query and the native MCP `tools/list` result each have their own freshness interval.
 
-Adapters MUST replace cached introspection data atomically with the registry on a [tool list change](./mcp-integration.md#57-tool-list-changes). A single response always describes one snapshot, including its version.
+1. Match the adapter, endpoint and arguments, including `query`, `name`, field selection and cursor. Keep `"private"` entries within the same authorization context. Only `"public"` permits sharing across callers. Discard all entries at the [MCP-AQL session boundary](./versions/v1.0.0-draft.md#233-session-scoped-state). MCP 2026-07-28 itself has no transport session.
+2. Check each page's expiry on next use. Zero TTL means immediately stale. If either hint is missing or invalid, assume zero TTL and private scope.
+3. Refresh immediately on a relevant change notification, a removal error or a change in authorization or configuration. A catalog can change behind stable MCP endpoints without a [tool list notification](./mcp-integration.md#572-client-notifications-and-prompt-caching).
+4. Compare [operation set versions](#412-operation-set-version) for equality on the next operations query. A different version invalidates all cached lists and details for that catalog. Restart discovery if pages disagree. If the version is absent, re-query when freshness matters.
 
-Clients SHOULD scope cached results to the adapter, session, and caller. Compare [operation set versions](#412-operation-set-version) for equality only. On a mismatch, replace the operations list and discard all other cached introspection results. If pages carry different versions, restart discovery. If the version is absent, re-query when freshness matters.
+Adapters MUST replace cached introspection data atomically with the registry on a [tool list change](./mcp-integration.md#57-tool-list-changes). The version identifies the catalog contents. Changing a TTL alone leaves that version unchanged.
 
-Refresh after a removal error or a change in authorization or configuration, even without an MCP notification. Discard all cached introspection data at session end.
+Caching saves a wire round trip. A model still needs the relevant parameter definitions in context to construct a call. Cache hits neither improve schema fidelity nor reduce the size of those definitions.
 
 ---
 
@@ -974,6 +979,7 @@ Conforming implementations SHOULD:
 7. Include the `introspect` operation in the operations list
 8. Derive introspection data from a single source of truth (operation schema)
 9. Include [`operation_set_version`](#412-operation-set-version) in operations list metadata
+10. Include [`ttlMs` and `cacheScope`](#73-caching-recommendations) together in successful standalone introspection results
 
 #### 8.2.1 Unknown Parameter Handling (SHOULD)
 

@@ -18,7 +18,7 @@
         "transport": {
           "type": "string",
           "enum": ["streamable_http"],
-          "description": "Transport used during capture. The current minimal contract only standardizes streamable_http."
+          "description": "Streamable HTTP capture transport. This label is independent of the MCP protocol revision."
         },
         "captured_at": {
           "type": "string",
@@ -26,7 +26,7 @@
         },
         "server": {
           "type": "object",
-          "description": "Optional server identity metadata returned during MCP initialization when the source server exposes it.",
+          "description": "Optional server identity from server/discover, result metadata or a legacy initialization response.",
           "properties": {
             "name": { "type": "string" },
             "version": { "type": "string" },
