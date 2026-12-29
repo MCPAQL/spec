@@ -468,6 +468,7 @@ MCP-AQL uses two discovery mechanisms at different levels.
 | Question | Source |
 |----------|--------|
 | Which tools implement CRUDE on this server? | MCP 2026-07-28 [extension negotiation](./mcp-integration.md#17-crude-extension-negotiation) via `server/discover` and the current request's client capabilities |
+| Does the server claim supervised execution for all listed groups? | The optional [`safety` declaration](./versions/v1.0.0-draft.md#1033-supervised-execution) in the server's `org.mcpaql/crude` settings |
 | Which operations, parameters and limits does this adapter expose? | `introspect` on its READ or unified tool, including `data._protocol.capabilities` and named operation details |
 
 Clients predating MCP 2026-07-28 and clients that omit or do not recognize `org.mcpaql/crude` can follow the descriptions in `tools/list` and call `introspect` via `tools/call`. The operations list has the same shape on both paths. Its optional `data._protocol` object describes the adapter.
@@ -488,6 +489,8 @@ standard profile as `"crude"`, but current introspection metadata SHOULD report
 **Adapter capabilities**
 
 The extension revision does not imply any of these flags. A client that learns a tool's name through the extension still checks the adapter's flags and the operation's own constraints. An entry under `_protocol.capabilities` cannot negotiate an MCP extension.
+
+For groups covered by `safety`, the operations list includes both `execution_safety_loop: "enforcing"` and `confirmation: true` for every client. These two flags alone say nothing about policy profiles, token reuse, block persistence or reserved operations.
 
 | Capability | Description |
 |------------|-------------|

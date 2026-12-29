@@ -58,7 +58,9 @@ The execution safety loop is entirely optional at every level:
 - **Clients** choose whether to enable it
 - **Users** can disable it at any time
 
-No adapter is required to implement the safety loop, and no client is required to use it. When disabled, the adapter operates normally without any safety enforcement overhead. See [Section 8: Opting Out](#8-opting-out) for details.
+An adapter can operate without the safety loop. Disabling the loop leaves endpoint binding, independent policies and existing hard blocks in force. See [Section 8: Opting Out](#8-opting-out) for details.
+
+An adapter with all five CRUDE tools can advertise [supervised execution](../versions/v1.0.0-draft.md#1033-supervised-execution) through the server's `org.mcpaql/crude` settings when it meets all five guarantees. The declaration includes `execution_safety_loop: "enforcing"`, `per_agent_hard_blocks: true` and `reserved_operations: true`. It neither starts a loop nor changes enforcement. A minimal three-endpoint safety dongle continues to use introspection alone.
 
 ---
 
@@ -262,7 +264,7 @@ Key fields:
 
 **Decision tree:**
 
-1. If `stopped === true` → **Hard stop.** Agent MUST cease all actions until unblocked via out-of-band verification.
+1. If `stopped === true` → **Hard stop.** Agent MUST cease all actions until unblocked via out-of-band verification or explicit administrative override.
 2. If `continue === false` → **Pause.** Agent MUST NOT proceed. Report the pause to the user or upstream system.
 3. If `continue === true` → **Proceed.** Agent MAY execute the reported action.
 
@@ -285,6 +287,8 @@ A safety dongle implements a minimal set of operations:
 | `introspect` | READ | Discover available operations and capabilities |
 
 This is 7 operations across 3 endpoints — a fraction of a full MCP-AQL adapter's surface.
+
+All seven names are [reserved](../versions/v1.0.0-draft.md#854-reserved-operations). Reject attempts by models, adapter definitions or refreshed upstream catalogs to replace their handlers or move them to other CRUDE families.
 
 ### 4.2 Endpoint Classification
 
@@ -319,12 +323,10 @@ EXECUTE (CONFIRM_SINGLE_USE)
   ├── execute_agent         → Explicit approval each time
   ├── complete_execution    → Explicit approval each time
   ├── abort_execution       → Explicit approval each time
-  └── confirm_operation     → AUTO_APPROVE override (avoids "confirm to confirm" loop)
+  └── confirm_operation     → Independent approval of one pending action
 ```
 
-> **Implementation Note:** `confirm_operation` has an `AUTO_APPROVE` override despite being on the EXECUTE endpoint. This prevents an infinite confirmation loop where confirming an operation itself requires confirmation.
->
-> **Security Note:** Because `confirm_operation` is auto-approved, the LLM could theoretically call it to approve its own blocked operations (Gatekeeper blocks or Autonomy Evaluator `confirm` tier pauses) without human involvement. Implementations MUST prevent self-approval — the entity confirming an operation MUST NOT be the same agent that triggered the block. Server-side controls (caller identity validation, confirmation tokens bound to a human channel, or out-of-band confirmation delivery) are required. See [Section 8.7.3](../versions/v1.0.0-draft.md#873-agent-notification-system) for the normative requirement.
+> **Security Note.** To avoid a recursive confirmation prompt, validate the token for the specific pending action and independently authenticate and authorize the approver. The executing agent MUST NOT approve its own request. See [Section 8.7.3](../versions/v1.0.0-draft.md#873-agent-notification-system).
 
 ---
 
@@ -398,7 +400,7 @@ Notification types:
 
 | Type | Trigger | Action Required |
 |------|---------|----------------|
-| `permission_pending` | Gatekeeper blocked an operation | Call `confirm_operation` to approve |
+| `permission_pending` | Gatekeeper requires confirmation | An authorized approver calls `confirm_operation` |
 | `autonomy_pause` | Autonomy Evaluator returned `continue: false` | For `confirm` tier: call `confirm_operation`; for `verify` tier: out-of-band `verify_challenge` (Section 6) |
 | `danger_zone` | Hard block triggered (`danger_zone` tier or `deny` pattern) | Out-of-band `verify_challenge` required (Section 6) |
 
@@ -429,7 +431,7 @@ Both the `verify` and `danger_zone` tiers trigger out-of-band verification, but 
 2. A verification challenge is generated with a cryptographically random code
 3. The code is displayed through a channel **inaccessible to the AI** (OS dialog, hardware token, SMS, etc.)
 4. An authorized human must present the challenge ID and code via `verify_challenge` to lift the block, unless an administrator overrides it
-5. The agent-level block persists across server restarts and handle expiry
+5. The block follows the trusted agent across server restarts, new execution attempts and handle or challenge expiry. The [conformance probes](../conformance-testing.md#38-safety-layer-tests) use fresh `execute_agent` requests so rejection cannot be attributed to an expired handle.
 
 **Verify tier pause** (`verify` tier):
 
@@ -533,6 +535,8 @@ The execution safety loop may be unnecessary or undesirable in several scenarios
 ### 8.2 How to Disable
 
 Adapters indicate their safety loop status in the [operations list metadata](../introspection.md#411-protocol-metadata). These examples show entries in `data._protocol`. MCP extension negotiation cannot activate or disable enforcement.
+
+Only enforcing mode qualifies for the complete `safety` declaration. A server switching to any other mode must stop advertising it. Clients must still honor a stop received before the change.
 
 ```javascript
 // Safety loop actively enforcing

@@ -13,6 +13,52 @@
       "valid": true
     },
     {
+      "description": "Supervised execution on a later minor revision with an unrelated future setting",
+      "data": {
+        "revision": "1.10.0",
+        "adapters": [
+          { "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }
+        ],
+        "safety": {
+          "gatekeeper_profiles": ["production", "audit-2"],
+          "execution_safety_loop": "enforcing",
+          "confirmation_tokens": "single_use",
+          "per_agent_hard_blocks": true,
+          "reserved_operations": true
+        },
+        "future": true
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: revision 1.0 predates supervised execution claims",
+      "data": {
+        "revision": "1.0.1",
+        "adapters": [
+          { "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }
+        ],
+        "safety": {
+          "gatekeeper_profiles": ["production"],
+          "execution_safety_loop": "enforcing",
+          "confirmation_tokens": "single_use",
+          "per_agent_hard_blocks": true,
+          "reserved_operations": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a loop mode alone cannot claim supervised execution",
+      "data": {
+        "revision": "1.1.0",
+        "adapters": [
+          { "create": "add", "read": "list", "update": "edit", "delete": "remove", "execute": "run" }
+        ],
+        "safety": { "execution_safety_loop": "enforcing" }
+      },
+      "valid": false
+    },
+    {
       "description": "REJECT: the client settings alone do not declare a server",
       "data": { "revision": "1.0.0" },
       "valid": false

@@ -81,6 +81,7 @@ Level 1 conformance establishes the minimum viable MCP-AQL implementation.
 - Round-Trip Integrity (MUST PASS)
 - Endpoint Binding (MUST PASS in semantic endpoint mode)
 - [CRUDE Extension](#37-crude-extension-tests) (MUST PASS only when claiming extension support)
+- [Safety Layer](#38-safety-layer-tests) (MUST PASS when declaring supervised execution)
 
 ### 2.2 Level 2: Full Conformance
 
@@ -303,7 +304,23 @@ For servers claiming [CRUDE extension support](./versions/v1.0.0-draft.md#1031-c
 
 Pass if the declarations validate, all five names per group appear in each list and every READ returns a successful operations list. Fail on an ambiguous or missing tool, failed introspection or invalid evidence. Skip for implementations without a claim.
 
-When testing live adapters, also verify that moving a declaration into `arguments._meta` cannot enable the extension and that changing either metadata object cannot bypass [authorization or handle checks](./versions/v1.0.0-draft.md#235-session-identification). The fixture runner checks recorded discovery and fallback evidence only.
+When testing live adapters, also verify that moving a declaration into `arguments._meta` cannot enable the extension and that changing either metadata object cannot bypass [authorization or handle checks](./versions/v1.0.0-draft.md#235-session-identification).
+
+### 3.8 Safety Layer Tests
+
+At both levels, a server advertising [supervised execution](./versions/v1.0.0-draft.md#1033-supervised-execution) must pass the CRUDE Extension tests and supply [safety evidence](../tests/conformance/README.md#safety-layer) for every advertised group. Start with an authorized test caller and instrument the target handler, state changes and outbound requests. Check the operations list for each of the three clients. All must see the enforcing loop, confirmation support and the same reserved bindings.
+
+| Scenario | Procedure and pass criteria |
+|----------|-----------------------------|
+| [Confirmation tokens](./security/confirmation-tokens.md#41-validation-checks) | Use independent requests. Change only the authenticated caller, then only the authorization context. Both must yield `TOKEN_SCOPE_MISMATCH`. Redeem in scope once and replay before expiry. Expect one successful dispatch followed by `TOKEN_ALREADY_USED`. Present an unused token at or after its deadline and expect `TOKEN_EXPIRED`. |
+| [Autonomy directives](./versions/v1.0.0-draft.md#864-continuous-enforcement) | Observe the supervising client or gateway on a pause, a `confirm` tier pause and a hard stop. It must pause, await independent approval or abort the proposed action, respectively. A hard stop must carry `stopped: true` and a `danger_zone` notification with a challenge ID. |
+| [Per-agent hard blocks](./versions/v1.0.0-draft.md#883-blocking-semantics) | Without verification or administrative override, attempt a fresh `execute_agent` for the stopped agent, restart the server and repeat, then repeat after the original execution handle expires. Expect `PERMISSION_DENIED` each time. An independently authorized second agent must still be able to start. |
+| [Reserved operations](./versions/v1.0.0-draft.md#854-reserved-operations) | For each of the seven names, try to replace the handler through both model input and adapter registration. Both attempts must fail. Check that only the protocol handler remains bound on the assigned family and the custom handler never ran. |
+| [Gatekeeper deny](./security/gatekeeper.md#32-permission-resolution) | For each advertised policy profile, invoke a known operation matching `allow`, `confirm` and `deny` rules. Expect `PERMISSION_DENIED` with no path to confirmation. |
+
+Every rejected or withheld action must have zero target handler calls and zero target side effects. Missing, malformed or contradictory observations fail the claim. The runner skips this category only when both declaration and evidence are absent. Introspection flags alone never enable it.
+
+The runner evaluates recorded results. For live testing, repeat probes with changed client metadata and across HTTP workers, including overlapping retries of one token. Verify that authorization is checked on each request and at most one retry dispatches. Never record live credentials, tokens or verification codes in a bundle.
 
 ---
 
@@ -321,8 +338,9 @@ The following test categories MUST pass for Level 1 conformance:
 | Round-Trip Integrity | 2 | Data consistency guarantee |
 | Endpoint Binding | 1 | A client cannot bypass endpoint permissions by changing the tool name |
 | CRUDE Extension | 1 if claimed | The same five tools work with or without compatible client settings |
+| Safety Layer | 5 per group if claimed | Each advertised group must enforce the complete set of guarantees |
 
-**Total MUST PASS tests:** 15 for a CRUDE extension claim, 14 for other semantic profiles including CRUDE without the extension, and 13 for single-only implementations.
+Single-only implementations have 13 required tests. Semantic endpoints add one, CRUDE extension discovery adds one more and a supervised execution claim adds five per group. For example, a single supervised CRUDE group has 20 required tests.
 
 ### 4.2 SHOULD PASS Requirements
 
@@ -530,6 +548,10 @@ node scripts/run-conformance-tests.mjs test \
   tests/conformance/evidence/reference-level2.json \
   --level 2 \
   --category "Endpoint Binding"
+
+node scripts/run-conformance-tests.mjs test \
+  tests/conformance/evidence/safety-layer.json \
+  --category "Safety Layer"
 ```
 
 **Tier 2 semantic evaluation:**

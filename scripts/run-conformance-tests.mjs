@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { checkSafetyEvidence } from "./safety-layer.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -76,6 +77,7 @@ function loadValidators() {
   });
 
   return {
+    validateTimestamp: ajv.compile({ type: "string", format: "date-time" }),
     validateDiscovery: ajv.getSchema(`${extensionSchema.$id}#/$defs/DiscoverResult`),
     validateClientMeta: ajv.getSchema(`${extensionSchema.$id}#/$defs/RequestMeta`),
     validateIntrospection: ajv.compile(introspectionSchema),
@@ -462,7 +464,7 @@ function evaluateRoundTrip(fixture) {
 const CRUDE_FAMILIES = new Set(["create", "read", "update", "delete", "execute"]);
 
 function hasSemanticMode(modes) {
-  return modes.includes("semantic") || modes.includes("crude") || modes.includes("all");
+  return Array.isArray(modes) && modes.some((mode) => ["semantic", "crude", "all"].includes(mode));
 }
 
 function getEndpointBindings(fixture) {
@@ -562,6 +564,7 @@ function evaluateEndpointBinding(fixture, validators) {
 }
 
 const CRUDE_EXTENSION = "org.mcpaql/crude";
+const CLIENT_SCENARIOS = ["compatible", "unaware", "incompatible"];
 
 function matchesClientScenario(meta, scenario, validators) {
   if (scenario === "compatible") return validators.validateClientMeta(meta);
@@ -573,7 +576,8 @@ function matchesClientScenario(meta, scenario, validators) {
   const { extensions = {} } = capabilities;
   if (!isObject(extensions)) return false;
   const settings = extensions[CRUDE_EXTENSION];
-  return scenario === "unaware" ? settings === undefined : settings?.revision === "2.0.0";
+  if (scenario === "unaware") return settings === undefined;
+  return settings?.revision === "2.0.0" && settings.safety === undefined;
 }
 
 function evaluateCrudeExtension(fixture, validators) {
@@ -607,7 +611,7 @@ function evaluateCrudeExtension(fixture, validators) {
   }
 
   // Repeat list and READ probes in one authorization context, changing only client support.
-  for (const scenario of ["compatible", "unaware", "incompatible"]) {
+  for (const scenario of CLIENT_SCENARIOS) {
     const probe = evidence[scenario];
     if (!matchesClientScenario(probe?.meta, scenario, validators)) {
       return category("FAIL", `Missing or incorrect ${scenario} client metadata.`);
@@ -630,6 +634,42 @@ function evaluateCrudeExtension(fixture, validators) {
     }
   }
   return category("PASS", "Every client could list all five tools per group and call introspect.");
+}
+
+function evaluateSafetyLayer(fixture, validators, extension) {
+  const category = (tests) => ({
+    name: "Safety Layer",
+    required: true,
+    result: classifyCategory(true, tests),
+    tests,
+  });
+  const evidence = fixture.crude_extension;
+  const settings = evidence?.discover_result?.capabilities?.extensions?.[CRUDE_EXTENSION];
+  const probes = evidence?.safety_tests;
+  if (settings?.safety === undefined && probes === undefined) return category([]);
+
+  const fail = (detail) => category([{ name: "Supervised execution claim", result: "FAIL", detail }]);
+  if (extension.result !== "PASS" || settings?.safety === undefined) {
+    return fail("Safety evidence requires a valid server safety declaration and all CRUDE fallback probes.");
+  }
+  const { adapters, safety } = settings;
+  if (
+    !probes || typeof probes !== "object" || Array.isArray(probes) ||
+    Object.keys(probes).length !== adapters.length ||
+    adapters.some(({ read }) => !Object.hasOwn(probes, read))
+  ) {
+    return fail("Provide safety_tests for exactly the declared READ tools.");
+  }
+
+  const primary = fixture.introspection?.operations_list;
+  if (primary?.success !== true || !validators.validateOperationsList(primary.data)) {
+    return fail("Provide the operations list for the first advertised group.");
+  }
+  return category(adapters.flatMap(({ read }, index) => {
+    const catalogs = CLIENT_SCENARIOS.map((scenario) => evidence[scenario].read_results[read].data);
+    if (index === 0) catalogs.push(primary.data);
+    return checkSafetyEvidence(read, safety, probes[read], catalogs, validators);
+  }));
 }
 
 function evaluateConstraintDocumentation(fixture) {
@@ -840,6 +880,7 @@ function summarize(categories, requestedLevel, fixture) {
 
 function evaluateFixture(fixture, requestedLevel, tier) {
   const validators = loadValidators();
+  const extension = evaluateCrudeExtension(fixture, validators);
 
   const categories = [
     evaluateIntrospection(fixture, validators),
@@ -847,7 +888,8 @@ function evaluateFixture(fixture, requestedLevel, tier) {
     evaluateErrorQuality(fixture, validators),
     evaluateRoundTrip(fixture),
     evaluateEndpointBinding(fixture, validators),
-    evaluateCrudeExtension(fixture, validators),
+    extension,
+    evaluateSafetyLayer(fixture, validators, extension),
   ];
 
   if (requestedLevel >= 2) {

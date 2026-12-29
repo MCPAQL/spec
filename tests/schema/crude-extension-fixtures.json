@@ -83,6 +83,27 @@
       "valid": false
     },
     {
+      "description": "REJECT: clients cannot supply a server safety declaration",
+      "data": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": {
+            "org.mcpaql/crude": {
+              "revision": "1.1.0",
+              "safety": {
+                "gatekeeper_profiles": ["production"],
+                "execution_safety_loop": "enforcing",
+                "confirmation_tokens": "single_use",
+                "per_agent_hard_blocks": true,
+                "reserved_operations": true
+              }
+            }
+          }
+        }
+      },
+      "valid": false
+    },
+    {
       "description": "REJECT: an unsupported major revision does not establish 1.x support",
       "data": {
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",

@@ -114,6 +114,8 @@ Fields prefixed with underscore (`_meta`, `_debug`) are reserved for protocol-le
 
 For a [CRUDE support claim](../docs/versions/v1.0.0-draft.md#1031-crude-extension), validate the `server/discover` result against `$defs/DiscoverResult` or the request's `params._meta` against `$defs/RequestMeta`. These checks supplement MCP message validation. Check distinct tool names and current `tools/list` membership separately. Failure to establish support calls for [ordinary tool discovery](../docs/mcp-integration.md#173-compatibility).
 
+Starting with extension revision 1.1.0, servers can include the complete [supervised execution declaration](../docs/versions/v1.0.0-draft.md#1033-supervised-execution) defined by `$defs/Safety`. The [Safety Layer tests](../docs/conformance-testing.md#38-safety-layer-tests) check the behavior behind that declaration for each group.
+
 ### Introspection Response
 
 The optional `data._protocol.capabilities` object describes [adapter features and operation limits](../docs/introspection.md#411-protocol-metadata) independently of those declarations.

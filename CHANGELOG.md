@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added the optional [supervised execution declaration](docs/versions/v1.0.0-draft.md#1033-supervised-execution) to `org.mcpaql/crude` revision 1.1.0 (#274). [Safety Layer tests](docs/conformance-testing.md#38-safety-layer-tests) check Gatekeeper denials, confirmation token scope and replay, autonomy directives, persistent agent blocks and reserved operations for each advertised group.
 - Defined the optional [CRUDE extension](docs/mcp-integration.md#17-crude-extension-negotiation) for MCP 2026-07-28 (#267). Servers advertise tool groups under `org.mcpaql/crude` and clients declare support per request. All five tools remain usable without negotiation, and `introspect` continues to report operations and limits.
   - Added a [declaration schema](schemas/crude-extension.schema.json) and a [conformance check](docs/conformance-testing.md#37-crude-extension-tests) for compatible, unaware and incompatible clients.
 - [ADR-007](docs/adr/ADR-007-tiered-schema-fidelity.md) keeps tool inputs flat, adds optional `params_schema` alongside introspection metadata, and reserves full operation unions for offline use (#269)
