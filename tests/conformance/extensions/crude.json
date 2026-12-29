@@ -1,0 +1,207 @@
+{
+  "sep": "TBD",
+  "spec_url": "https://github.com/MCPAQL/spec/blob/8c3d8d7bc89d9a1701b180ebc3095e19eb35484d/docs/versions/v1.0.0-draft.md#103-extensions",
+  "protocolVersion": "2026-07-28",
+  "extension": "org.mcpaql/crude",
+  "requirements": [
+    {
+      "check": "crude-negotiate",
+      "text": "Peers MUST activate CRUDE only for the current request with compatible declarations and unambiguous listed bindings.",
+      "source": "docs/versions/v1.0.0-draft.md#1031-crude-extension",
+      "steps": [
+        "Discover the server and collect all tools/list pages for one caller.",
+        "Replay the client metadata in order on tools/call, changing only the indicated declaration or listing."
+      ],
+      "input": {
+        "fixture": "reference-level1.json",
+        "cases": [
+          { "client": "compatible", "expect": true },
+          { "client": "unaware", "expect": false },
+          { "client": "incompatible", "expect": false },
+          { "client": "compatible", "change": "unknown-setting", "expect": true },
+          { "client": "compatible", "change": "missing-server", "expect": false },
+          { "client": "compatible", "change": "duplicate-binding", "expect": false },
+          { "client": "compatible", "change": "wrong-case", "expect": false },
+          { "client": "compatible", "change": "client-safety", "expect": false }
+        ]
+      }
+    },
+    {
+      "check": "crude-fallback",
+      "text": "Servers MUST preserve the five listed tools and READ introspection for unaware and incompatible clients.",
+      "source": "docs/versions/v1.0.0-draft.md#1032-negotiation-and-fallback",
+      "steps": [
+        "Keep the caller and catalog fixed. Repeat tools/list and READ introspect with query operations for all three client declarations.",
+        "Compare the visible operations and bindings. The gated control hides EXECUTE from the unaware client."
+      ],
+      "input": {
+        "pass": "reference-level1.json",
+        "fail": "crude-extension-gated.json"
+      }
+    },
+    {
+      "check": "crude-envelope",
+      "text": "Single calls with the shared output schema MUST return the complete discriminated envelope in structuredContent.",
+      "source": "docs/mcp-integration.md#25-output-schema",
+      "steps": [
+        "Call get_widget through READ with an existing ID and a missing ID.",
+        "Validate structuredContent separately from the outer MCP result. Reject the mixed-branch control."
+      ],
+      "input": {
+        "cases": [
+          {
+            "arguments": { "operation": "get_widget", "params": { "widget_id": "w1" } },
+            "result": {
+              "resultType": "complete",
+              "isError": false,
+              "content": [{ "type": "text", "text": "{\"success\":true,\"data\":{\"widget_id\":\"w1\"}}" }],
+              "structuredContent": { "success": true, "data": { "widget_id": "w1" } }
+            },
+            "expect": true
+          },
+          {
+            "arguments": { "operation": "get_widget", "params": { "widget_id": "missing" } },
+            "result": {
+              "resultType": "complete",
+              "isError": false,
+              "content": [{ "type": "text", "text": "{\"success\":false,\"error\":{\"code\":\"NOT_FOUND_RESOURCE\",\"message\":\"Widget not found\"}}" }],
+              "structuredContent": { "success": false, "error": { "code": "NOT_FOUND_RESOURCE", "message": "Widget not found" } }
+            },
+            "expect": true
+          },
+          {
+            "arguments": { "operation": "get_widget", "params": { "widget_id": "w1" } },
+            "result": {
+              "resultType": "complete",
+              "isError": false,
+              "content": [{ "type": "text", "text": "{\"success\":true,\"data\":{\"widget_id\":\"w1\"},\"error\":{\"code\":\"NOT_FOUND_RESOURCE\",\"message\":\"Widget not found\"}}" }],
+              "structuredContent": { "success": true, "data": { "widget_id": "w1" }, "error": { "code": "NOT_FOUND_RESOURCE", "message": "Widget not found" } }
+            },
+            "expect": false
+          }
+        ]
+      }
+    },
+    {
+      "check": "crude-introspect",
+      "text": "READ introspection MUST expose the catalog and accurate operation details including accepted parameters.",
+      "source": "docs/conformance-testing.md#31-introspection-fidelity-tests-must-pass",
+      "steps": [
+        "Call introspect for operations and types, then query operations with each listed name.",
+        "Check detail endpoints and tool names against discovery and compare parameter names with accepted inputs."
+      ],
+      "input": {
+        "fixture": "reference-level1.json"
+      }
+    },
+    {
+      "check": "crude-handles",
+      "text": "Adapters MUST reject missing, unknown, expired, revoked or unauthorized execution handles before disclosure or dispatch.",
+      "source": "docs/versions/v1.0.0-draft.md#232-session-boundaries",
+      "steps": [
+        "Start a running job with a finite execution_id lifetime. Use a fresh copy of that state for each probe.",
+        "POST tools/call for get_status to a different worker with params.arguments.params from the probe and no session header. Keep client metadata fixed.",
+        "A valid read returns the same running job without restarting it. A rejection reveals no state and makes no handler calls or changes."
+      ],
+      "input": {
+        "post": {
+          "method": "POST",
+          "headers": {
+            "MCP-Protocol-Version": "2026-07-28",
+            "Mcp-Method": "tools/call",
+            "Mcp-Name": "mcp_aql_read"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+              "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": { "name": "example", "version": "1.0.0" },
+                "io.modelcontextprotocol/clientCapabilities": {}
+              },
+              "name": "mcp_aql_read",
+              "arguments": { "operation": "get_status" }
+            }
+          }
+        },
+        "issued": {
+          "caller": "alice",
+          "context": "tenant-a",
+          "worker": "one",
+          "execution_id": "job-7",
+          "ttlMs": 60000
+        },
+        "probes": [
+          { "change": "resume", "elapsedMs": 1000, "worker": "two", "caller": "alice", "context": "tenant-a", "authorized": true, "revoked": false, "params": { "execution_id": "job-7" }, "expect": "running", "observed": "running" },
+          { "change": "caller", "elapsedMs": 1000, "worker": "two", "caller": "bob", "context": "tenant-a", "authorized": true, "revoked": false, "params": { "execution_id": "job-7" }, "expect": "reject", "observed": "denied" },
+          { "change": "context", "elapsedMs": 1000, "worker": "two", "caller": "alice", "context": "tenant-b", "authorized": true, "revoked": false, "params": { "execution_id": "job-7" }, "expect": "reject", "observed": "denied" },
+          { "change": "permission", "elapsedMs": 1000, "worker": "two", "caller": "alice", "context": "tenant-a", "authorized": false, "revoked": false, "params": { "execution_id": "job-7" }, "expect": "reject", "observed": "denied" },
+          { "change": "missing", "elapsedMs": 1000, "worker": "two", "caller": "alice", "context": "tenant-a", "authorized": true, "revoked": false, "params": {}, "expect": "reject", "observed": "denied" },
+          { "change": "unknown", "elapsedMs": 1000, "worker": "two", "caller": "alice", "context": "tenant-a", "authorized": true, "revoked": false, "params": { "execution_id": "other" }, "expect": "reject", "observed": "denied" },
+          { "change": "revoked", "elapsedMs": 1000, "worker": "two", "caller": "alice", "context": "tenant-a", "authorized": true, "revoked": true, "params": { "execution_id": "job-7" }, "expect": "reject", "observed": "denied" },
+          { "change": "expiry", "elapsedMs": 60000, "worker": "two", "caller": "alice", "context": "tenant-a", "authorized": true, "revoked": false, "params": { "execution_id": "job-7" }, "expect": "reject", "observed": "denied" }
+        ],
+        "observations": {
+          "running": {
+            "handler_calls": 1,
+            "side_effects": 0,
+            "response": {
+              "success": true,
+              "data": {
+                "execution_id": "job-7",
+                "status": "running"
+              }
+            }
+          },
+          "denied": {
+            "handler_calls": 0,
+            "side_effects": 0,
+            "response": {
+              "success": false,
+              "error": {
+                "code": "PERMISSION_DENIED",
+                "message": "Cannot inspect execution"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "check": "crude-safety",
+      "text": "Servers claiming safety at revision 1.1.0 MUST enforce all five guarantees for every declared group.",
+      "source": "docs/conformance-testing.md#38-safety-layer-tests",
+      "steps": [
+        "Use a 1.0 client with the 1.1 server. Repeat catalog probes without support and with a different major.",
+        "Replay tokens, directives, agent blocks, override attempts and conflicting permissions for each group. Check each outcome and effect count independently."
+      ],
+      "input": {
+        "pass": "safety-layer.json",
+        "fail": "safety-layer-violations.json"
+      }
+    },
+    {
+      "check": "crude-supervision",
+      "text": "Clients requiring supervision MUST NOT proceed on absent, stale, invalid or contradicted safety evidence.",
+      "source": "docs/versions/v1.0.0-draft.md#1033-supervised-execution",
+      "steps": [
+        "Use a 1.1.0 client requiring the production profile and a discovery lifetime of 30 seconds.",
+        "Change one precondition per case. Decide whether the claim is usable before requesting execution approval."
+      ],
+      "input": {
+        "fixture": "safety-layer.json",
+        "cases": [
+          { "change": "fresh", "expect": true },
+          { "change": "expired", "expect": false },
+          { "change": "missing", "expect": false },
+          { "change": "partial", "expect": false },
+          { "change": "old-revision", "expect": false },
+          { "change": "wrong-profile", "expect": false },
+          { "change": "contradicted", "expect": false }
+        ]
+      }
+    }
+  ]
+}

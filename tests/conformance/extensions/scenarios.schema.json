@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CRUDE Extensions Track scenario manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sep", "spec_url", "extension", "protocolVersion", "requirements"],
+  "properties": {
+    "sep": { "const": "TBD" },
+    "spec_url": { "type": "string", "pattern": "^https://github\\.com/MCPAQL/spec/blob/[0-9a-f]{40}/docs/versions/" },
+    "extension": { "const": "org.mcpaql/crude" },
+    "protocolVersion": { "const": "2026-07-28" },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check", "text", "source", "steps", "input"],
+        "properties": {
+          "check": { "type": "string" },
+          "text": { "type": "string", "pattern": "\\bMUST\\b" },
+          "source": { "type": "string", "pattern": "^docs/[a-z0-9./-]+\\.md#[a-z0-9-]+$" },
+          "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/name" } },
+          "input": { "type": "object" }
+        },
+        "oneOf": [
+          { "properties": { "check": { "const": "crude-negotiate" }, "input": { "$ref": "#/$defs/negotiation" } } },
+          { "properties": { "check": { "enum": ["crude-fallback", "crude-safety"] }, "input": { "$ref": "#/$defs/controls" } } },
+          { "properties": { "check": { "const": "crude-envelope" }, "input": { "$ref": "#/$defs/envelopes" } } },
+          { "properties": { "check": { "const": "crude-introspect" }, "input": { "$ref": "#/$defs/catalog" } } },
+          { "properties": { "check": { "const": "crude-handles" }, "input": { "$ref": "#/$defs/handles" } } },
+          { "properties": { "check": { "const": "crude-supervision" }, "input": { "$ref": "#/$defs/supervision" } } }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "\\S" },
+    "file": { "type": "string", "pattern": "^[a-z0-9-]+\\.json$" },
+    "count": { "type": "integer", "minimum": 0 },
+    "controls": {
+      "type": "object", "additionalProperties": false, "required": ["pass", "fail"],
+      "properties": { "pass": { "$ref": "#/$defs/file" }, "fail": { "$ref": "#/$defs/file" } }
+    },
+    "catalog": {
+      "type": "object", "additionalProperties": false, "required": ["fixture"],
+      "properties": { "fixture": { "$ref": "#/$defs/file" } }
+    },
+    "negotiation": {
+      "type": "object", "additionalProperties": false, "required": ["fixture", "cases"],
+      "properties": {
+        "fixture": { "$ref": "#/$defs/file" },
+        "cases": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["client", "expect"],
+            "properties": {
+              "client": { "enum": ["compatible", "unaware", "incompatible"] },
+              "change": { "enum": ["unknown-setting", "missing-server", "duplicate-binding", "wrong-case", "client-safety"] },
+              "expect": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "supervision": {
+      "type": "object", "additionalProperties": false, "required": ["fixture", "cases"],
+      "properties": {
+        "fixture": { "$ref": "#/$defs/file" },
+        "cases": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["change", "expect"],
+            "properties": {
+              "change": { "enum": ["fresh", "expired", "missing", "partial", "old-revision", "wrong-profile", "contradicted"] },
+              "expect": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "envelopes": {
+      "type": "object", "additionalProperties": false, "required": ["cases"],
+      "properties": {
+        "cases": {
+          "type": "array", "minItems": 3, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["arguments", "result", "expect"],
+            "properties": {
+              "arguments": { "$ref": "https://mcpaql.org/schemas/operation-input.schema.json" },
+              "result": {
+                "type": "object", "required": ["resultType", "content", "structuredContent", "isError"],
+                "properties": {
+                  "resultType": { "const": "complete" },
+                  "content": {
+                    "type": "array", "minItems": 1, "maxItems": 1,
+                    "items": {
+                      "type": "object", "required": ["type", "text"],
+                      "properties": { "type": { "const": "text" }, "text": { "type": "string" } }
+                    }
+                  },
+                  "structuredContent": { "type": "object" },
+                  "isError": { "type": "boolean" }
+                }
+              },
+              "expect": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "handles": {
+      "type": "object", "additionalProperties": false, "required": ["post", "issued", "observations", "probes"],
+      "properties": {
+        "post": {
+          "type": "object", "required": ["method", "headers", "body"],
+          "properties": {
+            "method": { "const": "POST" },
+            "headers": { "type": "object" },
+            "body": {
+              "type": "object", "required": ["jsonrpc", "id", "method", "params"],
+              "properties": {
+                "jsonrpc": { "const": "2.0" },
+                "method": { "const": "tools/call" },
+                "params": {
+                  "type": "object", "required": ["_meta", "name", "arguments"],
+                  "properties": {
+                    "_meta": { "type": "object" },
+                    "name": { "$ref": "#/$defs/name" },
+                    "arguments": { "const": { "operation": "get_status" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "issued": {
+          "type": "object", "additionalProperties": false,
+          "required": ["caller", "context", "worker", "execution_id", "ttlMs"],
+          "properties": {
+            "caller": { "$ref": "#/$defs/name" }, "context": { "$ref": "#/$defs/name" },
+            "worker": { "$ref": "#/$defs/name" }, "execution_id": { "$ref": "#/$defs/name" },
+            "ttlMs": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "observations": {
+          "type": "object", "required": ["running", "denied"],
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["handler_calls", "side_effects", "response"],
+            "properties": {
+              "handler_calls": { "$ref": "#/$defs/count" }, "side_effects": { "$ref": "#/$defs/count" },
+              "response": { "$ref": "https://mcpaql.org/schemas/operation-result.schema.json" }
+            }
+          }
+        },
+        "probes": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["change", "elapsedMs", "worker", "caller", "context", "authorized", "revoked", "params", "expect", "observed"],
+            "properties": {
+              "change": { "enum": ["resume", "caller", "context", "permission", "missing", "unknown", "revoked", "expiry"] },
+              "elapsedMs": { "$ref": "#/$defs/count" }, "worker": { "$ref": "#/$defs/name" },
+              "caller": { "$ref": "#/$defs/name" }, "context": { "$ref": "#/$defs/name" },
+              "authorized": { "type": "boolean" }, "revoked": { "type": "boolean" },
+              "params": {
+                "type": "object", "additionalProperties": false,
+                "properties": { "execution_id": { "$ref": "#/$defs/name" } }
+              },
+              "expect": { "enum": ["running", "reject"] }, "observed": { "$ref": "#/$defs/name" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -95,6 +95,10 @@ Capture each scenario in a controlled environment. Use stable, nonblank string a
 
 Omit both the declaration and `safety_tests` for ordinary CRUDE evidence. Supplying only one fails the category at either level.
 
+## Extensions Track
+
+The [submission package](./extensions/README.md) maps the [CRUDE SEP draft](../../proposals/draft-crude-extension.md) to executable scenarios. The Node tests replay the [manifest](./extensions/crude.json) alongside the evidence suite in `npm run test:conformance`.
+
 ## Running
 
 ```bash
