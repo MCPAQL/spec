@@ -57,7 +57,7 @@ provides mental models for understanding MCP-AQL by drawing parallels to:
 | **MongoDB** | Document-based operations, flexible queries |
 | **REST** | Resource-oriented endpoints, HTTP-like semantics |
 | **SQL** | Structured queries, CRUD operations |
-| **Classic MCP** | Tool-based interface (what MCP-AQL can replace) |
+| **Classic MCP** | The same tool interface with one tool per operation |
 
 ---
 
@@ -713,9 +713,7 @@ mcp_aql_execute - EXECUTE operations (execute workflows, update state)
 
 ### Permission Model Changes
 
-**Before:** Each tool had implicit permissions based on naming convention.
-
-**After:** Explicit CRUDE endpoint permissions:
+CRUDE groups operations by their effects. Tool names, annotations and extension declarations cannot grant permission. The adapter still [checks the receiving endpoint](../operations.md#63-endpoint-routing-enforcement) and authorizes each operation.
 
 | Endpoint | readOnly | destructive | Description |
 |----------|----------|-------------|-------------|
@@ -727,9 +725,9 @@ mcp_aql_execute - EXECUTE operations (execute workflows, update state)
 
 ### Discovery Changes
 
-**Before:** LLMs parsed all 40+ tool schemas upfront (~30,000 tokens).
+The five endpoints are standard MCP tools. An MCP 2026-07-28 client can look up `org.mcpaql/crude` in `server/discover`, advertise its revision in [each request's capability map](../mcp-integration.md#17-crude-extension-negotiation) and use the declared READ tool. Older clients and clients that ignore the extension find the same tool through `tools/list`.
 
-**After:** LLMs use introspection for on-demand discovery:
+Both paths use `tools/call`. The first call below returns the operation catalog and any [adapter flags](../introspection.md#411-protocol-metadata), such as `field_selection`.
 
 ```javascript
 // Step 1: Quick discovery (~50 tokens)
@@ -1017,8 +1015,7 @@ DESCRIBE users;
 
 **Classic MCP:**
 ```
-# No dedicated operation - parsed from tool schemas
-# (Consumed ~30,000 tokens for all 40+ tools)
+# tools/list returns each discrete tool and its input schema
 ```
 
 **MCP-AQL:**

@@ -9,6 +9,7 @@ This directory contains the formal JSON Schema definitions for the MCP-AQL proto
 | [operation-input.schema.json](./operation-input.schema.json) | Standard operation request format | Yes |
 | [operation-result.schema.json](./operation-result.schema.json) | Discriminated union response format | Yes |
 | [introspection-response.schema.json](./introspection-response.schema.json) | Introspection query response format | Yes |
+| [crude-extension.schema.json](./crude-extension.schema.json) | Optional MCP 2026-07-28 CRUDE declarations, revision 1.x | Yes |
 | [danger-level.schema.json](./danger-level.schema.json) | Operation danger classification | Yes |
 | [batch-operation.schema.json](./batch-operation.schema.json) | Batch operation request/response format | Yes |
 | [field-selection.schema.json](./field-selection.schema.json) | Field selection parameters and metadata | Yes |
@@ -109,7 +110,13 @@ The operation result schema defines explicit extension fields for documented pro
 
 Fields prefixed with underscore (`_meta`, `_debug`) are reserved for protocol-level metadata that is not part of the operation's domain response. Implementations SHOULD use this convention for any additional metadata fields.
 
+### CRUDE Extension
+
+For a [CRUDE support claim](../docs/versions/v1.0.0-draft.md#1031-crude-extension), validate the `server/discover` result against `$defs/DiscoverResult` or the request's `params._meta` against `$defs/RequestMeta`. These checks supplement MCP message validation. Check distinct tool names and current `tools/list` membership separately. Failure to establish support calls for [ordinary tool discovery](../docs/mcp-integration.md#173-compatibility).
+
 ### Introspection Response
+
+The optional `data._protocol.capabilities` object describes [adapter features and operation limits](../docs/introspection.md#411-protocol-metadata) independently of those declarations.
 
 Responses to `introspect` operation queries:
 - `operations` - List available operations with semantic categories and endpoint families

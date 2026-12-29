@@ -202,7 +202,8 @@ merged into A2A in August 2025.
    **declarative schema file** (Markdown + YAML front matter -- no code generation
    required)
 2. The universal runtime interprets the schema at call time
-3. LLM connects via MCP and sees 1-5 semantic endpoints instead of dozens of tools
+3. The MCP client finds endpoint tools through `tools/list`. On MCP 2026-07-28, the
+   [CRUDE extension](../mcp-integration.md#17-crude-extension-negotiation) can identify each adapter's five tools.
 4. On first contact with an unfamiliar API, the LLM introspects to discover operations
    and their constraints
 5. The client can reuse [fresh introspection results](../introspection.md#73-caching-recommendations) on subsequent calls
@@ -309,7 +310,7 @@ Authorization: Bearer <token>
 
 | | MCP | MCP-AQL | A2A |
 |---|---|---|---|
-| **Discovery mechanism** | `server/discover` and cacheable lists such as `tools/list` | Runtime introspection -- `introspect` operation discovers operations on demand | Agent Cards at well-known URLs |
+| **Discovery mechanism** | `server/discover` and cacheable lists such as `tools/list` | Optional `org.mcpaql/crude` for endpoint discovery, `introspect` for operations and limits | Agent Cards at well-known URLs |
 | **Schema loading** | Host chooses which tool definitions to include in context | Progressive disclosure -- discover what you need, when you need it | Agent Card skills are high-level descriptions, not detailed schemas |
 | **Constraint metadata** | Tool annotations (readOnly, destructive hints) + JSON Schema for inputs | Rich constraints: enums, min/max, patterns, formats, sensitive markers, examples | Minimal -- skill descriptions are natural language |
 | **Token cost of discovery** | ~500-700 tokens per tool (50 tools = ~30,000 tokens upfront) | ~1,100 tokens total (single mode) for unlimited operations | Agent Cards fetched out of band, not in LLM context |

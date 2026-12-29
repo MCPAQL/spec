@@ -532,7 +532,7 @@ The execution safety loop may be unnecessary or undesirable in several scenarios
 
 ### 8.2 How to Disable
 
-Adapters indicate their safety loop status via introspection:
+Adapters indicate their safety loop status in the [operations list metadata](../introspection.md#411-protocol-metadata). These examples show entries in `data._protocol`. MCP extension negotiation cannot activate or disable enforcement.
 
 ```javascript
 // Safety loop actively enforcing

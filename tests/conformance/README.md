@@ -14,6 +14,7 @@ pieces needed to evaluate conformance claims:
 - accepted parameter sets for each documented operation
 - representative success and failure responses
 - wrong-endpoint responses, handler calls, and side effects
+- discovery and fallback probes for servers claiming the optional CRUDE extension
 - round-trip and update-preservation examples
 - optional Level 2 evidence such as batch responses, constraint metadata, and
   semantic-discoverability cases
@@ -67,6 +68,16 @@ Capture the `response` with `success: false` and error code
 and `side_effects` from observed changes such as writes, queued jobs, or upstream
 requests. Both counts must be zero.
 
+## CRUDE Extension
+
+Include `crude_extension` only when claiming [CRUDE extension support](../../docs/conformance-testing.md#37-crude-extension-tests). Omission skips this category at both levels. The fixture's top-level `capabilities` records Level 2 test features and is separate from both MCP capability maps and introspection flags.
+
+Record the `server/discover` result in `discover_result`. Under `compatible`, `unaware` and `incompatible`, capture the following for a client declaring revision 1.x, omitting the extension, and declaring the test revision `2.0.0`, respectively.
+
+- `meta` holds the JSON-RPC `params._meta` sent on both `tools/list` and `tools/call`.
+- `tool_names` collects exact names from all pages of `tools/list`.
+- `read_results` maps each declared READ tool name to its MCP-AQL `introspect` result for `query: "operations"`.
+
 ## Running
 
 ```bash
@@ -93,9 +104,10 @@ node scripts/run-conformance-tests.mjs report conformance-report.json --format m
 
 ## Reference Fixtures
 
-- `reference-level1.json` - accepts uppercase CRUDE error details for `delete_widget` through
+- `reference-level1.json` - verifies extension discovery and fallback, and accepts uppercase CRUDE error details for `delete_widget` through
   `execute` with no EXECUTE operation in the catalog
-- `reference-level2.json` - passing Level 2 evidence with an alternate profile, batch,
+- `crude-extension-gated.json` - fails because the unaware client's list omits the EXECUTE tool
+- `reference-level2.json` - passing Level 2 evidence with an alternate profile, no extension claim, batch,
   field selection, constraints, and semantic checks
 - `reference-semantic-warn.json` - demonstrates the Tier 1 fail / Tier 2 pass
   warning path from issue `#56`

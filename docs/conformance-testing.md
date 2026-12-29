@@ -80,17 +80,18 @@ Level 1 conformance establishes the minimum viable MCP-AQL implementation.
 - Error Quality (MUST PASS)
 - Round-Trip Integrity (MUST PASS)
 - Endpoint Binding (MUST PASS in semantic endpoint mode)
+- [CRUDE Extension](#37-crude-extension-tests) (MUST PASS only when claiming extension support)
 
 ### 2.2 Level 2: Full Conformance
 
-Level 2 conformance indicates a complete MCP-AQL implementation with all optional features.
+Level 2 conformance builds on Level 1. The CRUDE extension remains optional.
 
 **Requirements:**
 
 | Requirement | Description |
 |-------------|-------------|
 | Level 1 | All Level 1 requirements |
-| Endpoint modes | `crude` semantic endpoint mode and `single` mode supported |
+| Endpoint modes | Both `semantic` and `single` modes supported, including implementations using alternate semantic profiles |
 | Field selection | `fields` parameter on READ operations, with preset-name support documented where implemented |
 | Batch operations | Multi-operation batching with individual results |
 | Cross-cutting params | Consistent documentation for collection-query controls such as `query`, `filter`, pagination, field selection, and sorting |
@@ -292,6 +293,18 @@ TEST: Wrong-endpoint calls fail closed
 
 The [recommended error details](./error-codes.md#414-validation_endpoint_mismatch) identify the operation, its assigned family, and the receiving family. The [fixture runner](../tests/conformance/README.md) checks recorded evidence for this test.
 
+### 3.7 CRUDE Extension Tests
+
+For servers claiming [CRUDE extension support](./versions/v1.0.0-draft.md#1031-crude-extension), record [three probes](../tests/conformance/README.md#crude-extension) against the same catalog with the same permissions.
+
+1. Send `server/discover` without the client extension. Check the complete result, native cache fields, `tools` capability and distinct bindings in `capabilities.extensions["org.mcpaql/crude"]`.
+2. With compatible client settings in `params._meta`, fetch every page of `tools/list` and call `introspect` through each declared READ tool using `tools/call`.
+3. Repeat on independent requests with no extension entry, then with an incompatible major revision. Retain the required MCP request fields.
+
+Pass if the declarations validate, all five names per group appear in each list and every READ returns a successful operations list. Fail on an ambiguous or missing tool, failed introspection or invalid evidence. Skip for implementations without a claim.
+
+When testing live adapters, also verify that moving a declaration into `arguments._meta` cannot enable the extension and that changing either metadata object cannot bypass [authorization or handle checks](./versions/v1.0.0-draft.md#235-session-identification). The fixture runner checks recorded discovery and fallback evidence only.
+
 ---
 
 ## 4. Test Requirements
@@ -307,8 +320,9 @@ The following test categories MUST pass for Level 1 conformance:
 | Error Quality | 3 | Usable error messages |
 | Round-Trip Integrity | 2 | Data consistency guarantee |
 | Endpoint Binding | 1 | A client cannot bypass endpoint permissions by changing the tool name |
+| CRUDE Extension | 1 if claimed | The same five tools work with or without compatible client settings |
 
-**Total MUST PASS tests:** 14 in semantic endpoint mode, 13 for single-only implementations.
+**Total MUST PASS tests:** 15 for a CRUDE extension claim, 14 for other semantic profiles including CRUDE without the extension, and 13 for single-only implementations.
 
 ### 4.2 SHOULD PASS Requirements
 
@@ -409,8 +423,8 @@ Implementations SHOULD generate conformance reports:
   "requestedLevel": 1,
   "conformanceLevel": 1,
   "summary": {
-    "total": 14,
-    "passed": 14,
+    "total": 15,
+    "passed": 15,
     "warned": 0,
     "failed": 0,
     "skipped": 0

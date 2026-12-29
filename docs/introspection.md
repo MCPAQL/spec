@@ -463,7 +463,14 @@ lowercase endpoint-family name rather than the MCP tool name:
 
 #### 4.1.1 Protocol Metadata
 
-The `_protocol` object in operations list responses provides version and capability information:
+MCP-AQL uses two discovery mechanisms at different levels.
+
+| Question | Source |
+|----------|--------|
+| Which tools implement CRUDE on this server? | MCP 2026-07-28 [extension negotiation](./mcp-integration.md#17-crude-extension-negotiation) via `server/discover` and the current request's client capabilities |
+| Which operations, parameters and limits does this adapter expose? | `introspect` on its READ or unified tool, including `data._protocol.capabilities` and named operation details |
+
+Clients predating MCP 2026-07-28 and clients that omit or do not recognize `org.mcpaql/crude` can follow the descriptions in `tools/list` and call `introspect` via `tools/call`. The operations list has the same shape on both paths. Its optional `data._protocol` object describes the adapter.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -471,14 +478,16 @@ The `_protocol` object in operations list responses provides version and capabil
 | `operation_set_version` | string | SHOULD | [Canonical hash](#412-operation-set-version) of the caller's visible operation and type catalog |
 | `conformance` | string | SHOULD | Conformance level ("level-1", "level-2") |
 | `mode` | string | SHOULD | Endpoint mode ("semantic", "single", "all") |
-| `capabilities` | object | MAY | Optional feature flags and limits |
+| `capabilities` | object | MAY | Adapter feature flags and operation limits |
 
 `"semantic"` is the preferred mode value for both the standard CRUDE profile
 and alternate semantic-endpoint profiles. Earlier drafts may have described the
 standard profile as `"crude"`, but current introspection metadata SHOULD report
 `"semantic"`.
 
-**Protocol capabilities**
+**Adapter capabilities**
+
+The extension revision does not imply any of these flags. A client that learns a tool's name through the extension still checks the adapter's flags and the operation's own constraints. An entry under `_protocol.capabilities` cannot negotiate an MCP extension.
 
 | Capability | Description |
 |------------|-------------|
@@ -493,6 +502,7 @@ standard profile as `"crude"`, but current introspection metadata SHOULD report
 | `warnings` | Includes warnings array in responses |
 | `confirmation` | Supports confirmation token flow |
 | `dangerous_operations` | Has danger level classification |
+| `execution_safety_loop` | [Execution safety loop status](./versions/v1.0.0-draft.md#861-opt-in-activation) |
 
 Both batch restrictions are optional. When `batch` is true, clients SHOULD limit each batch to `batch_max_operations` if present and send standalone calls to endpoints listed in `batch_excluded_endpoints`. Use the exposed `endpoint` names from the operations list. In the example above, the EXECUTE operation uses `operate`. A standard CRUDE adapter might advertise `["execute"]` instead.
 

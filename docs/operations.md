@@ -43,6 +43,8 @@ An MCP-AQL adapter is conformant if it implements:
 
 ### 2.1 Standard Input Structure
 
+In MCP `tools/call`, this input is the value of `params.arguments`. [CRUDE extension negotiation](./mcp-integration.md#172-client-declaration) takes place in the outer `params._meta`. Copying a declaration into `arguments._meta` has no protocol effect. Neither location can [authorize an operation or validate a handle](./versions/v1.0.0-draft.md#235-session-identification).
+
 All operations MUST follow a consistent input structure:
 
 ```json
@@ -694,7 +696,7 @@ Adapters MAY support batch operations. When supported, the format MUST be:
 }
 ```
 
-Adapters MUST reject a request containing both `operation` and `operations` at the top level with `VALIDATION_AMBIGUOUS_REQUEST`. An endpoint that does not accept batches (for example, EXECUTE) rejects a batch with `VALIDATION_BATCH_NOT_ALLOWED`. An empty batch or one exceeding `capabilities.batch_max_operations` returns `VALIDATION_BATCH_SIZE`.
+Adapters MUST reject a request containing both `operation` and `operations` at the top level with `VALIDATION_AMBIGUOUS_REQUEST`. An endpoint that does not accept batches (for example, EXECUTE) rejects a batch with `VALIDATION_BATCH_NOT_ALLOWED`. An empty batch or one exceeding `data._protocol.capabilities.batch_max_operations` returns `VALIDATION_BATCH_SIZE`.
 
 These [batch validation errors](./error-codes.md#412-batch-validation) return `success: false` before any operation runs. Clients can check `batch_max_operations` and `batch_excluded_endpoints` in [introspection](./introspection.md#411-protocol-metadata) before submitting a batch.
 
@@ -1063,7 +1065,7 @@ Every MCP-AQL adapter MUST implement the `introspect` operation as a READ-catego
 
 ### 9.4 Operations Response
 
-When `query` is `"operations"` without a `name`, the response includes the operations list and [protocol metadata](./introspection.md#411-protocol-metadata). Clients can use the optional [operation set version](./introspection.md#412-operation-set-version) to detect a stale list.
+When `query` is `"operations"` without a `name`, the response includes the operations list and optional [protocol metadata](./introspection.md#411-protocol-metadata). With or without the CRUDE extension, clients can check `data._protocol.capabilities` for feature support and use the [operation set version](./introspection.md#412-operation-set-version) to detect a stale list.
 
 ```json
 {

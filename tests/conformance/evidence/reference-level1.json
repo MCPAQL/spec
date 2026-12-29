@@ -4,8 +4,103 @@
   "spec_version": "1.0.0-draft",
   "expected_level": 1,
   "expected_exit_code": 0,
-  "expected_categories": { "Endpoint Binding": "PASS" },
+  "expected_categories": { "Endpoint Binding": "PASS", "CRUDE Extension": "PASS" },
   "endpoint_modes": ["semantic"],
+  "crude_extension": {
+    "discover_result": {
+      "resultType": "complete",
+      "supportedVersions": ["2026-07-28"],
+      "capabilities": {
+        "tools": {},
+        "extensions": {
+          "org.mcpaql/crude": {
+            "revision": "1.0.0",
+            "adapters": [
+              {
+                "create": "mcp_aql_create",
+                "read": "mcp_aql_read",
+                "update": "mcp_aql_update",
+                "delete": "mcp_aql_delete",
+                "execute": "mcp_aql_execute"
+              }
+            ]
+          }
+        }
+      },
+      "ttlMs": 30000,
+      "cacheScope": "private"
+    },
+    "compatible": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "1.1.0" } }
+        }
+      },
+      "tool_names": ["mcp_aql_create", "mcp_aql_read", "mcp_aql_update", "mcp_aql_delete", "mcp_aql_execute"],
+      "read_results": {
+        "mcp_aql_read": {
+          "success": true,
+          "data": {
+            "operations": [
+              { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover available operations and types." },
+              { "name": "create_widget", "semantic_category": "CREATE", "endpoint": "create", "description": "Create a widget." },
+              { "name": "get_widget", "semantic_category": "READ", "endpoint": "read", "description": "Fetch a widget by ID." },
+              { "name": "list_widgets", "semantic_category": "READ", "endpoint": "read", "description": "List widgets." },
+              { "name": "update_widget", "semantic_category": "UPDATE", "endpoint": "update", "description": "Update a widget." },
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "unaware": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {}
+      },
+      "tool_names": ["mcp_aql_create", "mcp_aql_read", "mcp_aql_update", "mcp_aql_delete", "mcp_aql_execute"],
+      "read_results": {
+        "mcp_aql_read": {
+          "success": true,
+          "data": {
+            "operations": [
+              { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover available operations and types." },
+              { "name": "create_widget", "semantic_category": "CREATE", "endpoint": "create", "description": "Create a widget." },
+              { "name": "get_widget", "semantic_category": "READ", "endpoint": "read", "description": "Fetch a widget by ID." },
+              { "name": "list_widgets", "semantic_category": "READ", "endpoint": "read", "description": "List widgets." },
+              { "name": "update_widget", "semantic_category": "UPDATE", "endpoint": "update", "description": "Update a widget." },
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+            ]
+          }
+        }
+      }
+    },
+    "incompatible": {
+      "meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "org.mcpaql/crude": { "revision": "2.0.0" } }
+        }
+      },
+      "tool_names": ["mcp_aql_create", "mcp_aql_read", "mcp_aql_update", "mcp_aql_delete", "mcp_aql_execute"],
+      "read_results": {
+        "mcp_aql_read": {
+          "success": true,
+          "data": {
+            "operations": [
+              { "name": "introspect", "semantic_category": "READ", "endpoint": "read", "description": "Discover available operations and types." },
+              { "name": "create_widget", "semantic_category": "CREATE", "endpoint": "create", "description": "Create a widget." },
+              { "name": "get_widget", "semantic_category": "READ", "endpoint": "read", "description": "Fetch a widget by ID." },
+              { "name": "list_widgets", "semantic_category": "READ", "endpoint": "read", "description": "List widgets." },
+              { "name": "update_widget", "semantic_category": "UPDATE", "endpoint": "update", "description": "Update a widget." },
+              { "name": "delete_widget", "semantic_category": "DELETE", "endpoint": "delete", "description": "Delete a widget." }
+            ]
+          }
+        }
+      }
+    }
+  },
   "capabilities": {
     "field_selection": false,
     "batch_operations": false

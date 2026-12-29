@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Defined the optional [CRUDE extension](docs/mcp-integration.md#17-crude-extension-negotiation) for MCP 2026-07-28 (#267). Servers advertise tool groups under `org.mcpaql/crude` and clients declare support per request. All five tools remain usable without negotiation, and `introspect` continues to report operations and limits.
+  - Added a [declaration schema](schemas/crude-extension.schema.json) and a [conformance check](docs/conformance-testing.md#37-crude-extension-tests) for compatible, unaware and incompatible clients.
 - [ADR-007](docs/adr/ADR-007-tiered-schema-fidelity.md) keeps tool inputs flat, adds optional `params_schema` alongside introspection metadata, and reserves full operation unions for offline use (#269)
   - Recommended a shared MCP `outputSchema` for success and failure results and required local schema references with bounded resolution and validation work
 - Registered `VALIDATION_ENDPOINT_MISMATCH` and added a Level 1 Endpoint Binding check for wrong-endpoint calls. Servers must reject them without execution or side effects (#263, #264)

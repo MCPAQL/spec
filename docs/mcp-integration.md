@@ -6,13 +6,14 @@
 
 ## Abstract
 
-This document specifies how MCP-AQL adapters integrate with the Model Context Protocol (MCP). It defines tool registration requirements, input and output schemas, error mapping between protocols, progress and tool list notifications, and multi-adapter deployment patterns.
+This document specifies how MCP-AQL adapters integrate with the Model Context Protocol (MCP). It covers CRUDE extension negotiation, tool registration, input and output schemas, error mapping, notifications and multi-adapter deployment.
 
 ---
 
 ## Table of Contents
 
 1. [Introduction](#1-introduction)
+   - [CRUDE Extension Negotiation](#17-crude-extension-negotiation)
 2. [Tool Registration](#2-tool-registration)
 3. [Input Schema Composition](#3-input-schema-composition)
 4. [Error Mapping](#4-error-mapping)
@@ -34,7 +35,7 @@ MCP-AQL is a protocol layer that sits atop the Model Context Protocol. This spec
 
 ### 1.2 The Bootstrap Problem
 
-MCP-AQL uses introspection for operation discovery, but an agent can only know that `introspect` exists if the MCP tool description explicitly advertises it. This creates a bootstrap dependency that this specification resolves through normative tool description requirements.
+Clients need to find the tool that accepts `introspect` before they can discover operations. The optional [CRUDE extension](#17-crude-extension-negotiation) identifies it directly. [Tool descriptions](#21-tool-description-requirements) provide the same starting point to every MCP client.
 
 ### 1.3 Scope
 
@@ -51,7 +52,7 @@ This specification covers:
 
 MCP-AQL adapters are MCP servers that expose operations through semantic endpoint families or a single unified endpoint. The standard CRUDE profile is one semantic-endpoint pattern, but adapters MAY define alternate semantic endpoint families that better match the target domain. All MCP transport and lifecycle requirements apply. This specification defines additional requirements specific to MCP-AQL tool registration and error handling.
 
-Under [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning), each request declares its version and client capabilities in JSON-RPC `params._meta`. There is no `initialize` / `notifications/initialized` handshake. Those declarations govern protocol negotiation only. Client application `_meta` inside tool arguments is [untrusted](./versions/v1.0.0-draft.md#235-session-identification) and MUST NOT determine identity, authorization or approval.
+Under [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning), each request declares its version and client capabilities in JSON-RPC `params._meta`. There is no `initialize` / `notifications/initialized` handshake. These declarations govern protocol negotiation only. Adapters MUST NOT use client-supplied `params._meta` or `params.arguments._meta` for [identity, authorization, handle validation, approval or any other security decision](./versions/v1.0.0-draft.md#235-session-identification).
 
 For [cross-call state](./versions/v1.0.0-draft.md#232-session-boundaries), send the server-issued handle as a tool argument. For example, send `params.arguments.params.execution_id` on a later `tools/call` POST. The server checks the handle against the authenticated caller, current permissions and expiry on that request. A legacy handshake or a persistent stdio channel can bound local state without granting permissions.
 
@@ -105,13 +106,81 @@ On both transports, clients MUST discard affected entries as soon as `ttlMs` exp
 
 These hints reduce wire traffic and refetch costs. They do not change schema fidelity or the number of tokens needed to present a schema to the model. See [introspection caching](./introspection.md#73-caching-recommendations) and [prompt caching](#572-client-notifications-and-prompt-caching).
 
+### 1.7 CRUDE Extension Negotiation
+
+MCP-AQL defines `org.mcpaql.crude` as an optional third-party [MCP extension](https://modelcontextprotocol.io/extensions/overview). Its wire key is `org.mcpaql/crude`, formed by reversing `mcpaql.org` and appending `/crude`. [Section 10.3 of the draft](./versions/v1.0.0-draft.md#103-extensions) defines the settings and fallback rules.
+
+#### 1.7.1 Server Declaration
+
+On MCP 2026-07-28, a client can send `server/discover` with an empty `io.modelcontextprotocol/clientCapabilities` object. A supporting server returns its own declaration alongside the normal `tools` capability. This example shows the JSON-RPC result for one prefixed adapter.
+
+```json
+{
+  "resultType": "complete",
+  "supportedVersions": ["2026-07-28"],
+  "capabilities": {
+    "tools": {},
+    "extensions": {
+      "org.mcpaql/crude": {
+        "revision": "1.0.0",
+        "adapters": [
+          {
+            "create": "github_mcp_aql_create",
+            "read": "github_mcp_aql_read",
+            "update": "github_mcp_aql_update",
+            "delete": "github_mcp_aql_delete",
+            "execute": "github_mcp_aql_execute"
+          }
+        ]
+      }
+    }
+  },
+  "ttlMs": 30000,
+  "cacheScope": "private"
+}
+```
+
+The extension's `revision` changes independently of MCP's `supportedVersions`. Each entry in `adapters` gives one complete set of registered names. Single-only and alternate deployments without that set continue to use tool descriptions. The [cache fields](#16-result-caching) apply to the discovery result itself. They do not set a lifetime for the tool list, operation catalog or execution handles.
+
+#### 1.7.2 Client Declaration
+
+An extension-aware client advertises its own `revision` on each request using the extension, including `server/discover` if participating from the outset. It uses the server's `read` binding for this `tools/call` request.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": {
+          "org.mcpaql/crude": { "revision": "1.0.0" }
+        }
+      }
+    },
+    "name": "github_mcp_aql_read",
+    "arguments": { "operation": "introspect", "params": { "query": "operations" } }
+  }
+}
+```
+
+For [Streamable HTTP](#15-streamable-http-routing), send `MCP-Protocol-Version: 2026-07-28` on both POSTs. Discovery sends `Mcp-Method: server/discover` without `Mcp-Name`. The call sends `Mcp-Method: tools/call` and `Mcp-Name: github_mcp_aql_read`. The extension adds no header, method or tool argument. A later call still supplies any required handle in `params.arguments.params`.
+
+#### 1.7.3 Compatibility
+
+Use the extension when both sides declare a supported common major revision. If the client omits the entry on the next request, the server MUST process that request without the extension. An absent, unknown or incompatible entry (for example `"2.0.0"` against `"1.0.0"`) MUST leave the five standard tools usable through `tools/list` and `tools/call`. An unaware MCP 2026-07-28 client can send `"io.modelcontextprotocol/clientCapabilities": {}`. The required [MCP request metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic) still applies.
+
+Clients on earlier MCP revisions can follow their usual lifecycle and the instructions in `tools/list`. With or without negotiation, use `introspect` to learn operation names, parameters and [adapter flags](./introspection.md#411-protocol-metadata). For example, a compatible extension revision says nothing about batching support.
+
 ---
 
 ## 2. Tool Registration
 
 ### 2.1 Tool Description Requirements
 
-MCP-AQL adapters MUST include the `introspect` operation in their tool descriptions. This solves the bootstrap problem by ensuring agents know how to discover available operations.
+MCP-AQL adapters MUST include the `introspect` operation in their tool descriptions. Use the actual registered tool name, including any prefix, wherever a template points to the introspection tool.
 
 For dynamic operation sets, adapters SHOULD replace the operation lists and changing examples in the templates below with stable discovery guidance such as “Use `introspect` with `query: "operations"` to list current operations.” Updating the description changes the MCP tool definition even if the input schema stays the same.
 
@@ -302,7 +371,7 @@ Adapters MAY use semantically explicit tool names such as `mcp_aql_discover`, `m
 
 #### 2.2.2 Custom Tool Name Prefixes
 
-When a host uses multiple MCP-AQL adapters, tool names MUST be disambiguated. See [Section 6](#6-multi-adapter-deployment) for details.
+When a host exposes multiple adapters in one tool list, it MUST disambiguate their names. See [Section 6](#6-multi-adapter-deployment) for details.
 
 ### 2.3 MCP Tool Annotations
 
@@ -779,7 +848,7 @@ When a host uses multiple MCP-AQL adapters, tool names may collide. Two adapters
 
 ### 6.2 Tool Name Prefixing
 
-Implementations SHOULD support a tool name prefix for disambiguation:
+Implementations SHOULD support a tool name prefix to keep registered names distinct, including for legacy clients. With the standard profile, this configuration prefixes all five names.
 
 **Environment Variable:**
 ```
@@ -790,7 +859,6 @@ MCP_AQL_TOOL_PREFIX=github_
 ```
 github_mcp_aql_create
 github_mcp_aql_read
-github_mcp_aql_query
 github_mcp_aql_update
 github_mcp_aql_delete
 github_mcp_aql_execute
@@ -822,42 +890,46 @@ Tool name prefixes:
 
 ### 6.5 Client-Side Disambiguation
 
-When multiple MCP-AQL adapters are present, clients SHOULD:
+Scope discovery to the configured MCP server and caller. Two independent servers can use the same extension identifier and tool names. When a gateway exposes both adapters on one server, it publishes one [extension declaration](#171-server-declaration) with both groups in `adapters`. For example, its `capabilities.extensions` map can contain the following bindings.
 
-1. Group tools by prefix to identify adapter boundaries
-2. Use introspection on each adapter to discover operations
-3. Present operations with adapter context to users
-
-**Example client logic:**
-```typescript
-function groupAdapterTools(tools: Tool[]): Map<string, Tool[]> {
-  const groups = new Map<string, Tool[]>();
-
-  for (const tool of tools) {
-    // Extract prefix from tool name
-    const match = tool.name.match(/^(.+_)?mcp_aql(?:_([a-z0-9_]+))?$/);
-    const prefix = match && match[1] ? match[1] : "";
-
-    if (!groups.has(prefix)) {
-      groups.set(prefix, []);
-    }
-    groups.get(prefix)!.push(tool);
+```json
+{
+  "org.mcpaql/crude": {
+    "revision": "1.0.0",
+    "adapters": [
+      {
+        "create": "github_mcp_aql_create",
+        "read": "github_mcp_aql_read",
+        "update": "github_mcp_aql_update",
+        "delete": "github_mcp_aql_delete",
+        "execute": "github_mcp_aql_execute"
+      },
+      {
+        "create": "jira_mcp_aql_create",
+        "read": "jira_mcp_aql_read",
+        "update": "jira_mcp_aql_update",
+        "delete": "jira_mcp_aql_delete",
+        "execute": "jira_mcp_aql_execute"
+      }
+    ]
   }
-
-  return groups;
 }
 ```
+
+Use the declared groups directly. Check names against the complete `tools/list` for that server and caller. If names collide or a binding is stale, discard the affected mapping and refresh discovery. Never guess a replacement for a missing tool.
+
+Without a usable declaration, clients can group tools by the prefix configured with `MCP_AQL_TOOL_PREFIX` and follow their descriptions. A matching name alone proves neither extension support nor permission to call a tool.
 
 ### 6.6 Introspection Disambiguation
 
 Each adapter's introspection returns only its own operations. Clients discover the full operation space by querying each adapter:
 
 ```javascript
-// Query GitHub adapter
+// tools/call name: github_mcp_aql_read
 { operation: "introspect", params: { query: "operations" } }
 // Returns: list_repos, get_repo, create_issue, etc.
 
-// Query Jira adapter
+// tools/call name: jira_mcp_aql_read
 { operation: "introspect", params: { query: "operations" } }
 // Returns: list_projects, get_issue, create_ticket, etc.
 ```
@@ -874,13 +946,14 @@ Conforming implementations MUST:
 2. Use the standard input schema structure (`operation`, `params`)
 3. Return domain errors as `CallToolResult` content, not JSON-RPC errors
 4. Map `success: false` responses to `CallToolResult` with appropriate `isError` flag
-5. Use unique tool names when multiple adapters are deployed
+5. Use unique tool names when multiple adapters share a tool list
 6. Refresh [dynamic operation sets](#571-upstream-refresh) atomically and preserve in-flight calls
 7. Notify clients [if and only if the adapter's tool definitions change](#572-client-notifications-and-prompt-caching)
 8. Follow the [POST header](#15-streamable-http-routing) and [native result caching](#16-result-caching) requirements when using the corresponding MCP 2026-07-28 transport and methods
 9. Follow the [cache lifetime and invalidation rules](#16-result-caching) when caching MCP-AQL results
 10. Return conforming [`structuredContent`](#25-output-schema) when declaring `outputSchema`
 11. Keep [schema references local and validation bounded](#26-schema-reference-resolution)
+12. Follow [CRUDE declaration and fallback rules](#17-crude-extension-negotiation) when implementing the extension and keep standard tools usable without negotiation
 
 ### 7.2 SHOULD Requirements
 

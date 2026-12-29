@@ -4,7 +4,7 @@
   "spec_version": "1.0.0-draft",
   "expected_level": 2,
   "expected_exit_code": 0,
-  "expected_categories": { "Endpoint Binding": "PASS", "Level 2 Features": "PASS" },
+  "expected_categories": { "Endpoint Binding": "PASS", "Level 2 Features": "PASS", "CRUDE Extension": "SKIP" },
   "endpoint_modes": ["semantic", "single"],
   "endpoint_profile": "widgets",
   "exposed_endpoints": ["read", "update", "delete", "publish"],

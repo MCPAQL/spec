@@ -490,7 +490,7 @@
 
     "ProtocolCapabilities": {
       "type": "object",
-      "description": "Optional protocol feature flags and limits",
+      "description": "Optional adapter features and operation limits, available independently of MCP extension negotiation.",
       "properties": {
         "batch": {
           "type": "boolean",
@@ -568,7 +568,7 @@
         },
         "capabilities": {
           "$ref": "#/$defs/ProtocolCapabilities",
-          "description": "Optional feature capabilities"
+          "description": "Adapter details for all clients, including those without MCP extension support."
         }
       },
       "required": ["version"],

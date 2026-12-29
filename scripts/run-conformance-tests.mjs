@@ -62,10 +62,12 @@ function loadValidators() {
   const batchOperationSchema = loadJson(
     join(ROOT, "schemas", "batch-operation.schema.json")
   );
+  const extensionSchema = loadJson(join(ROOT, "schemas", "crude-extension.schema.json"));
 
   const ajv = createAjv();
   ajv.addSchema(introspectionSchema);
   ajv.addSchema(operationResultSchema);
+  ajv.addSchema(extensionSchema);
 
   const wrapSubschema = (subschema) => ({
     $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -74,6 +76,9 @@ function loadValidators() {
   });
 
   return {
+    validateDiscovery: ajv.getSchema(`${extensionSchema.$id}#/$defs/DiscoverResult`),
+    validateClientMeta: ajv.getSchema(`${extensionSchema.$id}#/$defs/RequestMeta`),
+    validateIntrospection: ajv.compile(introspectionSchema),
     validateOperationResult: ajv.compile(operationResultSchema),
     validateBatchOperation: ajv.compile(batchOperationSchema),
     validateOperationsList: ajv.compile(
@@ -551,6 +556,69 @@ function evaluateEndpointBinding(fixture, validators) {
     : category("PASS", "All mismatches were rejected without execution or side effects.");
 }
 
+const CRUDE_EXTENSION = "org.mcpaql/crude";
+
+function matchesClientScenario(meta, scenario, validators) {
+  if (scenario === "compatible") return validators.validateClientMeta(meta);
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const capabilities = meta?.["io.modelcontextprotocol/clientCapabilities"];
+  if (meta?.["io.modelcontextprotocol/protocolVersion"] !== "2026-07-28" || !isObject(capabilities)) {
+    return false;
+  }
+  const { extensions = {} } = capabilities;
+  if (!isObject(extensions)) return false;
+  const settings = extensions[CRUDE_EXTENSION];
+  return scenario === "unaware" ? settings === undefined : settings?.revision === "2.0.0";
+}
+
+function evaluateCrudeExtension(fixture, validators) {
+  const category = (result, detail) => ({
+    name: "CRUDE Extension",
+    required: true,
+    result,
+    tests: [{ name: "Discovery and ordinary tool fallback", result, detail }],
+  });
+  const evidence = fixture.crude_extension;
+  if (evidence === undefined) return category("SKIP", "No CRUDE extension claim.");
+  if (!hasSemanticMode(fixture.endpoint_modes ?? [])) {
+    return category("FAIL", "CRUDE discovery requires semantic endpoints.");
+  }
+  if (fixture.exposed_endpoints !== undefined) {
+    const profile = resolveEndpointProfile(fixture, new Map());
+    if (!profile || [...CRUDE_FAMILIES].some((family) => !profile.families.has(family))) {
+      return category("FAIL", "The active profile omits a CRUDE endpoint.");
+    }
+  }
+  if (!validators.validateDiscovery(evidence?.discover_result)) {
+    return category("FAIL", formatAjvErrors(validators.validateDiscovery.errors).join("; "));
+  }
+
+  const { adapters } = evidence.discover_result.capabilities.extensions[CRUDE_EXTENSION];
+  const names = adapters.flatMap(Object.values);
+  if (new Set(names).size !== names.length) {
+    return category("FAIL", "Each advertised binding must name a distinct tool.");
+  }
+
+  // Repeat list and READ probes in one authorization context, changing only client support.
+  for (const scenario of ["compatible", "unaware", "incompatible"]) {
+    const probe = evidence[scenario];
+    if (!matchesClientScenario(probe?.meta, scenario, validators)) {
+      return category("FAIL", `Missing or incorrect ${scenario} client metadata.`);
+    }
+    const listed = new Set(Array.isArray(probe.tool_names) ? probe.tool_names : []);
+    if (listed.size !== probe.tool_names?.length || names.some((name) => !listed.has(name))) {
+      return category("FAIL", `The ${scenario} client's tools/list has missing or duplicate names.`);
+    }
+    for (const { read } of adapters) {
+      const result = probe.read_results?.[read];
+      if (!validators.validateIntrospection(result) || !Array.isArray(result.data?.operations)) {
+        return category("FAIL", `Missing or invalid ${scenario} introspection result for ${read}.`);
+      }
+    }
+  }
+  return category("PASS", "Every client could list all five tools per group and call introspect.");
+}
+
 function evaluateConstraintDocumentation(fixture) {
   const tests = [];
   const failures = [];
@@ -766,6 +834,7 @@ function evaluateFixture(fixture, requestedLevel, tier) {
     evaluateErrorQuality(fixture, validators),
     evaluateRoundTrip(fixture),
     evaluateEndpointBinding(fixture, validators),
+    evaluateCrudeExtension(fixture, validators),
   ];
 
   if (requestedLevel >= 2) {
