@@ -316,6 +316,12 @@ Semantic endpoint families SHOULD set annotations conservatively based on the ri
 
 > **Note:** Single mode uses `destructiveHint: true` because the unified endpoint can route to destructive operations. Clients cannot determine safety from the endpoint alone.
 
+### 2.4 Local High-Privilege MCP Servers
+
+When gating a local high-privilege server, register only the adapter with the MCP client and pin the upstream to an exact version or commit. The adapter MUST classify each operation by its effects. A READ that contacts a device or the network requires confirmation even when `destructiveHint` is `false`. The adapter MUST deny EXECUTE by default and require confirmation for each invocation once the deployment explicitly enables it.
+
+The host MUST enforce the same policy on shell tools and MCP configuration changes that could bypass the adapter. See [Gatekeeper Section 8](./security/gatekeeper.md#8-local-high-privilege-mcp-servers) for endpoint permissions, deny patterns, and isolation requirements.
+
 ---
 
 ## 3. Input Schema Composition

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Gatekeeper guidance for local high-privilege MCP servers, including effect-based permissions, shell bypass prevention, and isolation (#277)
 - Adapter targets for `stdio` and `native-applescript` with optional base URLs, explicit child environment allowlists, and a ban on returning child `stderr` in tool results (#278)
 - Batch validation codes, pre-flight halts for host approval, and continuation rules for standalone calls (#279)
   - Defined optional `batch_max_operations` and `batch_excluded_endpoints` in introspection and documented monotonic progress across a batch
