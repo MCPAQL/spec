@@ -1,0 +1,143 @@
+{
+  "schema": "../../schemas/adapter-schema.schema.json",
+  "ref": "#/$defs/TargetConfig",
+  "tests": [
+    {
+      "description": "stdio launch configuration is optional",
+      "data": { "transport": "stdio", "protocol": "custom", "serialization": "json" },
+      "valid": true
+    },
+    {
+      "description": "stdio launch without a base URL",
+      "data": {
+        "transport": "stdio", "protocol": "custom", "serialization": "json",
+        "stdio": { "command": "local-tools" }
+      },
+      "valid": true
+    },
+    {
+      "description": "stdio URI with launch arguments, working directory and explicit environment",
+      "data": {
+        "base_url": "stdio://local-tools",
+        "transport": "stdio", "protocol": "custom", "serialization": "json",
+        "stdio": {
+          "command": "node",
+          "args": ["server.js", "--quiet"],
+          "cwd": "/opt/tools",
+          "env_passthrough": ["LANG", "_CACHE2"],
+          "env": { "MODE": "local", "API_TOKEN": "${env:TOOLS_TOKEN}" }
+        }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: a stdio URI does not supply a missing command",
+      "data": {
+        "base_url": "stdio://local-tools",
+        "transport": "stdio", "protocol": "custom", "serialization": "json",
+        "stdio": { "args": ["server.js"] }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: malformed environment reference in a stdio target",
+      "data": {
+        "transport": "stdio", "protocol": "custom", "serialization": "json",
+        "stdio": { "command": "local-tools", "env": { "TOKEN": "${env:}" } }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: a supplied stdio base URL must be a URI",
+      "data": {
+        "base_url": "local tools",
+        "transport": "stdio", "protocol": "custom", "serialization": "json",
+        "stdio": { "command": "local-tools" }
+      },
+      "valid": false
+    },
+    {
+      "description": "AppleScript application without a base URL",
+      "data": {
+        "transport": "native-applescript", "protocol": "custom", "serialization": "json",
+        "application": "Mail"
+      },
+      "valid": true
+    },
+    {
+      "description": "AppleScript application with its generated URI",
+      "data": {
+        "base_url": "native-applescript://Mail",
+        "transport": "native-applescript", "protocol": "custom", "serialization": "json",
+        "application": "Mail"
+      },
+      "valid": true
+    },
+    {
+      "description": "AppleScript application name is optional",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json" },
+      "valid": true
+    },
+    {
+      "description": "REJECT: AppleScript application must be a string",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": 42 },
+      "valid": false
+    },
+    {
+      "description": "HTTP target with an HTTPS base URL",
+      "data": { "transport": "http", "protocol": "rest", "serialization": "json", "base_url": "https://api.example.com/v1" },
+      "valid": true
+    },
+    {
+      "description": "REJECT: HTTP target without a base URL",
+      "data": { "transport": "http", "protocol": "rest", "serialization": "json" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: HTTP target with stdio launch settings",
+      "data": {
+        "transport": "http", "protocol": "rest", "serialization": "json", "base_url": "https://api.example.com",
+        "stdio": { "command": "local-tools" }
+      },
+      "valid": false
+    },
+    {
+      "description": "REJECT: HTTP target with an AppleScript application",
+      "data": {
+        "transport": "http", "protocol": "rest", "serialization": "json", "base_url": "https://api.example.com",
+        "application": "Mail"
+      },
+      "valid": false
+    },
+    {
+      "description": "WebSocket target with a base URL",
+      "data": { "transport": "websocket", "protocol": "custom", "serialization": "json", "base_url": "wss://api.example.com" },
+      "valid": true
+    },
+    {
+      "description": "REJECT: WebSocket target without a base URL",
+      "data": { "transport": "websocket", "protocol": "custom", "serialization": "json" },
+      "valid": false
+    },
+    {
+      "description": "Serial target with a base URL",
+      "data": { "transport": "serial", "protocol": "custom", "serialization": "json", "base_url": "serial:///dev/ttyUSB0" },
+      "valid": true
+    },
+    {
+      "description": "REJECT: serial target without a base URL",
+      "data": { "transport": "serial", "protocol": "custom", "serialization": "json" },
+      "valid": false
+    },
+    {
+      "description": "Native target with a base URL",
+      "data": { "transport": "native", "protocol": "custom", "serialization": "json", "base_url": "native://tools" },
+      "valid": true
+    },
+    {
+      "description": "REJECT: native target without a base URL",
+      "data": { "transport": "native", "protocol": "custom", "serialization": "json" },
+      "valid": false
+    }
+  ]
+}

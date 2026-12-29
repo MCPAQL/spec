@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft (MVP)
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -29,7 +29,7 @@ This document defines the Adapter Element Type, a declarative schema format for 
 
 ### 1.1 Purpose
 
-Adapters enable LLMs to interact with any HTTP API using the MCP-AQL CRUDE interface. Rather than generating code for each API, adapters use a declarative schema that the runtime interprets dynamically.
+Adapters let LLMs use the MCP-AQL CRUDE interface to interact with HTTP APIs, local processes, and macOS applications. The runtime interprets each adapter's declarative schema.
 
 ### 1.2 Design Principles
 
@@ -51,11 +51,13 @@ Adapters follow the established element pattern:
 This specification covers the Minimum Viable Product (MVP) for adapters:
 
 **Included:**
-- HTTP transport only
+- HTTP transport
 - REST protocol only
 - JSON serialization only
 - Bearer token, API key, and no-auth authentication
 - Basic operation definitions with parameters
+
+The [adapter schema](../../schemas/adapter-schema.schema.json) also defines optional local transports. Section 5 describes the requirements for runtimes that support them.
 
 **Deferred to future specifications:**
 - Trust levels (see #59)
@@ -85,10 +87,12 @@ description: string             # Human-readable description
 
 # Target configuration
 target:
-  base_url: string              # API base URL
-  transport: "http"             # MVP: only "http"
-  protocol: "rest"              # MVP: only "rest"
+  base_url: string              # Optional for stdio and native-applescript
+  transport: string             # See section 5.3
+  protocol: string              # See section 5.4
   serialization: "json"         # MVP: only "json"
+  stdio: StdioConfig            # Optional, stdio only
+  application: string           # Optional, native-applescript only
 
 # Authentication (optional)
 auth:
@@ -209,7 +213,7 @@ description: "Adapter for GitHub REST API v3, enabling repository and issue mana
 
 ### 5.1 target Block
 
-The `target` block defines how to connect to the API.
+The `target` block defines how to connect to the target. Every target MUST specify `transport`, `protocol`, and `serialization`.
 
 ```yaml
 target:
@@ -221,16 +225,17 @@ target:
 
 ### 5.2 base_url
 
-**Type:** string (URL)
-**Required:** Yes
+**Type:** string (URI)
 
-The base URL for all API requests. Operation `maps_to` paths are appended to this URL.
+Targets using `http`, `websocket`, `serial`, or `native` MUST include `base_url`. Targets using `stdio` or `native-applescript` MAY omit it. When present, the value MUST be a URI. Local targets can use identifiers such as `stdio://local-tools` or `native-applescript://Mail`.
+
+For HTTP, the runtime appends operation `maps_to` paths to the base URL.
 
 ```yaml
 base_url: "https://api.github.com"
 ```
 
-**Constraints:**
+**HTTP constraints**
 - MUST be a valid HTTPS URL (HTTP allowed only for localhost/development)
 - MUST NOT include trailing slash
 - MAY include path prefix (e.g., `https://api.example.com/v1`)
@@ -244,6 +249,10 @@ The transport layer for API communication.
 
 **MVP Values:**
 - `http` - HTTP/HTTPS transport
+
+**Optional local transports**
+- `stdio` communicates with a child process over standard input and output.
+- `native-applescript` controls a macOS application through AppleScript.
 
 **Future Values (deferred):**
 - `websocket` - WebSocket transport
@@ -264,10 +273,11 @@ The API protocol used by the target.
 **MVP Values:**
 - `rest` - RESTful API
 
+Local adapters can use `custom` for a transport-specific protocol.
+
 **Future Values (deferred):**
 - `graphql` - GraphQL API
 - `grpc` - gRPC API
-- `custom` - Custom protocol with plugin
 
 ```yaml
 protocol: rest
@@ -290,6 +300,53 @@ The serialization format for request/response bodies.
 
 ```yaml
 serialization: json
+```
+
+### 5.6 stdio
+
+The optional `target.stdio` object applies only to the `stdio` transport. When present, it MUST contain `command` and MAY include the other fields below. No other keys are allowed.
+
+| Field | Type | Purpose |
+|-------|------|---------|
+| `command` | Nonblank string | Executable to launch |
+| `args` | Array of strings | Arguments in launch order |
+| `cwd` | String | Working directory for the child |
+| `env_passthrough` | Array of variable names | Variables to copy from the adapter under their original names |
+| `env` | Map of variable names to strings | Child variables set to literal values or exact `${env:VAR}` references |
+
+```yaml
+target:
+  transport: stdio
+  protocol: custom
+  serialization: json
+  stdio:
+    command: node
+    args: ["server.js", "--quiet"]
+    cwd: /opt/tools
+    env_passthrough: [LANG]
+    env:
+      MODE: "local"
+      API_TOKEN: "${env:TOOLS_TOKEN}"
+```
+
+The child process MUST NOT inherit the adapter's full environment. The runtime MUST construct the child environment using only the explicit `env_passthrough` and `env` allowlist. If both fields are absent, the runtime passes no environment variables.
+
+Variable names in both fields and in references MUST match `^[A-Za-z_][A-Za-z0-9_]*$`. The sequence `${` is reserved for references. Each reference MUST occupy the entire value, so `Bearer ${env:TOKEN}` is invalid.
+
+The runtime resolves references from the adapter's environment at launch. In the example, the child receives `LANG`, `MODE`, and `API_TOKEN`. The adapter reads `TOOLS_TOKEN` to set `API_TOKEN`.
+
+The runtime MUST NOT return child `stderr` in tool results, including error results.
+
+### 5.7 application
+
+The optional `target.application` string names the macOS application to control. It applies only to the `native-applescript` transport.
+
+```yaml
+target:
+  transport: native-applescript
+  protocol: custom
+  serialization: json
+  application: Mail
 ```
 
 ---
@@ -385,7 +442,7 @@ Each operation in a CRUDE category is an OperationDefinition object:
 
 ```yaml
 name: string                    # Operation name (required)
-maps_to: string                 # HTTP method and path (required)
+maps_to: string                 # Target operation (required)
 description: string             # Human-readable description
 params: ParamDefinition{}       # Parameter definitions
 ```
@@ -411,7 +468,7 @@ name: get_repo
 **Type:** string
 **Required:** Yes
 
-The HTTP method and path template for the target API.
+The target operation to invoke. For HTTP, this is the method and path template for the target API.
 
 ```yaml
 maps_to: "GET /repos/{owner}/{repo}"

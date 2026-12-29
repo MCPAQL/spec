@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft (MVP)
-**Last Updated:** 2026-01-27
+**Last Updated:** 2026-12-29
 
 ## Abstract
 
@@ -31,6 +31,7 @@ Plugins enable the universal adapter runtime to support different communication 
 
 ```yaml
 target:
+  base_url: https://api.example.com
   transport: http        # Transport plugin
   protocol: rest         # Protocol plugin
   serialization: json    # Serialization plugin
@@ -62,12 +63,14 @@ This specification covers the Minimum Viable Product plugins:
 | Serialization | `json` |
 | Auth | `none`, `api_key`, `bearer` |
 
+Runtimes MAY also support the [local transports](#43-local-transports) `stdio` and `native-applescript` with a `custom` protocol.
+
 **Deferred to future specifications:**
 
 | Category | Deferred Plugins |
 |----------|-----------------|
-| Transport | `websocket`, `serial`, `native-*` |
-| Protocol | `graphql`, `grpc`, `jsonrpc`, `custom` |
+| Transport | `websocket`, `serial`, `native` |
+| Protocol | `graphql`, `grpc`, `jsonrpc` |
 | Serialization | `xml`, `protobuf`, `msgpack`, `form`, `multipart` |
 | Auth | `basic`, `oauth`, `mtls`, `aws-sig4` |
 | Pagination | All pagination plugins (see #37) |
@@ -228,6 +231,12 @@ interface TransportResponse {
 }
 ```
 
+### 4.3 Local transports
+
+The [target configuration](./adapter/element-type.md#5-target-configuration) defines the launch settings for `stdio` and the application name for `native-applescript`. Neither transport requires a base URL.
+
+A `stdio` plugin MUST NOT let the child inherit the adapter's full environment. It MUST pass only variables explicitly allowed by `target.stdio.env_passthrough` or `target.stdio.env`. Child `stderr` MUST NOT appear in tool results, even when the operation fails.
+
 ---
 
 ## 5. Protocol Plugin Interface
@@ -275,12 +284,22 @@ interface OperationDefinition {
   params?: Record<string, ParamDefinition>;
 }
 
-interface TargetConfig {
-  base_url: string;
-  transport: string;
+interface StdioConfig {
+  command: string;
+  args?: string[];
+  cwd?: string;
+  env_passthrough?: string[];
+  env?: Record<string, string>;
+}
+
+type TargetConfig = {
   protocol: string;
   serialization: string;
-}
+} & (
+  | { transport: 'http' | 'websocket' | 'serial' | 'native'; base_url: string }
+  | { transport: 'stdio'; base_url?: string; stdio?: StdioConfig }
+  | { transport: 'native-applescript'; base_url?: string; application?: string }
+);
 
 interface ParsedResponse {
   /**

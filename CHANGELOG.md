@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Adapter targets for `stdio` and `native-applescript` with optional base URLs, explicit child environment allowlists, and a ban on returning child `stderr` in tool results (#278)
 - Batch validation codes, pre-flight halts for host approval, and continuation rules for standalone calls (#279)
   - Defined optional `batch_max_operations` and `batch_excluded_endpoints` in introspection and documented monotonic progress across a batch
 - Zenodo DOI badge in the README (concept DOI 10.5281/zenodo.21398630)
