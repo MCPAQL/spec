@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 > **Document Status:** This document is **informative**. For normative requirements, see [MCP-AQL Specification v1.0.0](./versions/v1.0.0-draft.md).
 
@@ -171,9 +171,9 @@ Implementations MAY include metadata in responses:
 ```json
 {
   "success": true,
-  "data": { ... },
+  "data": { "id": "item_1" },
   "_meta": {
-    "requestId": "req_abc123",
+    "request_id": "req_abc123",
     "duration_ms": 42
   }
 }

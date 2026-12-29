@@ -24,6 +24,23 @@
       "additionalProperties": true
     },
 
+    "ResponseMetadata": {
+      "type": "object",
+      "description": "Response metadata (request ID, timing, etc.)",
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "description": "Unique identifier for the request"
+        },
+        "duration_ms": {
+          "type": "number",
+          "description": "Request processing time in milliseconds",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+
     "OperationResult": {
       "description": "Discriminated union result for a single operation",
       "oneOf": [
@@ -33,11 +50,37 @@
           "properties": {
             "success": { "const": true },
             "data": { "description": "Operation result data" },
-            "_meta": {
-              "type": "object",
-              "description": "Response metadata, as in operation-result.schema.json (for example, how an adapter shaped this result)",
-              "additionalProperties": true
-            }
+            "warnings": {
+              "type": "array",
+              "description": "Optional array of non-fatal warning conditions",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "Machine-readable warning code",
+                    "pattern": "^[A-Z][A-Z0-9_]*$"
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Human-readable warning message"
+                  },
+                  "details": {
+                    "type": "object",
+                    "description": "Optional contextual information",
+                    "additionalProperties": true
+                  },
+                  "severity": {
+                    "type": "string",
+                    "description": "Optional severity level for client prioritization",
+                    "enum": ["low", "medium", "high"]
+                  }
+                },
+                "required": ["code", "message"],
+                "additionalProperties": false
+              }
+            },
+            "_meta": { "$ref": "#/$defs/ResponseMetadata" }
           },
           "required": ["success", "data"],
           "additionalProperties": false
@@ -230,7 +273,8 @@
         "summary": {
           "$ref": "#/$defs/BatchSummary",
           "description": "Summary statistics for the batch"
-        }
+        },
+        "_meta": { "$ref": "#/$defs/ResponseMetadata" }
       },
       "required": ["success", "results", "summary"],
       "additionalProperties": false

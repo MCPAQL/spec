@@ -1,0 +1,53 @@
+{
+  "schema": "../../schemas/batch-operation.schema.json",
+  "ref": "#/$defs/OperationResult",
+  "tests": [
+    {
+      "description": "response metadata example from operations.md §3.4",
+      "data": {
+        "success": true,
+        "data": { "id": "item_1" },
+        "_meta": { "request_id": "req_abc123", "duration_ms": 42 }
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: request_id must be a string",
+      "data": { "success": true, "data": null, "_meta": { "request_id": 123 } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: duration_ms must be a number",
+      "data": { "success": true, "data": null, "_meta": { "duration_ms": "42" } },
+      "valid": false
+    },
+    {
+      "description": "REJECT: duration_ms cannot be negative",
+      "data": { "success": true, "data": null, "_meta": { "duration_ms": -0.5 } },
+      "valid": false
+    },
+    {
+      "description": "valid warning with just code and message",
+      "data": {
+        "success": true,
+        "data": null,
+        "warnings": [{ "code": "DEPRECATED_FIELD", "message": "Use item_id instead" }]
+      },
+      "valid": true
+    },
+    {
+      "description": "REJECT: warning without a message",
+      "data": { "success": true, "data": null, "warnings": [{ "code": "STALE_DATA" }] },
+      "valid": false
+    },
+    {
+      "description": "REJECT: unsupported warning severity",
+      "data": {
+        "success": true,
+        "data": null,
+        "warnings": [{ "code": "STALE_DATA", "message": "Cached item", "severity": "urgent" }]
+      },
+      "valid": false
+    }
+  ]
+}
