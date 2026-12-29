@@ -23,6 +23,16 @@
       "valid": false
     },
     {
+      "description": "REJECT: empty working directory",
+      "data": { "command": "tools", "cwd": "" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: whitespace-only working directory",
+      "data": { "command": "tools", "cwd": " \t " },
+      "valid": false
+    },
+    {
       "description": "REJECT: non-string working directory",
       "data": { "command": "tools", "cwd": false },
       "valid": false

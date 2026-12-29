@@ -235,7 +235,11 @@ interface TransportResponse {
 
 The [target configuration](./adapter/element-type.md#5-target-configuration) defines the launch settings for `stdio` and the application name for `native-applescript`. Neither transport requires a base URL.
 
-A `stdio` plugin MUST NOT let the child inherit the adapter's full environment. It MUST pass only variables explicitly allowed by `target.stdio.env_passthrough` or `target.stdio.env`. Child `stderr` MUST NOT appear in tool results, even when the operation fails.
+A `stdio` plugin MUST execute `target.stdio.command` directly with `target.stdio.args` as an argument vector. It MUST NOT invoke a shell (`shell: false`). Before launch, it MUST check any supplied `target.stdio.cwd` for path traversal, resolve symbolic links, and reject the launch unless host policy permits the resolved directory.
+
+The plugin MUST NOT let the child inherit the adapter's full environment. It MUST pass only variables explicitly allowed by `target.stdio.env_passthrough` or `target.stdio.env` and MUST follow the [precedence and reference resolution rules](./adapter/element-type.md#56-stdio). Child `stderr` MUST NOT appear in tool results, even when the operation fails.
+
+A `native-applescript` plugin MUST validate `target.application` against the [application name rules](./adapter/element-type.md#57-application) and host policy. It MUST validate operation parameters against their declared types and constraints. It MUST NOT interpolate untrusted strings directly into AppleScript source, including `tell application "..."`. It MUST pass dynamic values as `osascript` arguments (`argv`) or strictly escape them as AppleScript literals.
 
 ---
 

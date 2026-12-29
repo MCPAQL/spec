@@ -23,6 +23,7 @@ LLM
 MCP
 MCPAQL
 NNN
+osascript
 pageSize
 params
 paramStyle

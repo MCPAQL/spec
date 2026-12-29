@@ -47,7 +47,11 @@
           "type": "array",
           "items": { "type": "string" }
         },
-        "cwd": { "type": "string" },
+        "cwd": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
         "env_passthrough": {
           "type": "array",
           "items": { "$ref": "#/$defs/EnvironmentVariableName" },
@@ -93,6 +97,8 @@
         },
         "application": {
           "type": "string",
+          "minLength": 1,
+          "pattern": "^(?=\\s*\\S)[^\"\\\\\\u0000-\\u001f\\u007f]+$",
           "description": "Name of the macOS application targeted by native-applescript"
         }
       },

@@ -57,10 +57,24 @@
       "valid": false
     },
     {
+      "description": "REJECT: stdio target with an AppleScript application",
+      "data": { "transport": "stdio", "protocol": "custom", "serialization": "json", "application": "Mail" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: stdio launch settings and application cannot coexist",
+      "data": {
+        "transport": "stdio", "protocol": "custom", "serialization": "json",
+        "stdio": { "command": "local-tools" },
+        "application": "Mail"
+      },
+      "valid": false
+    },
+    {
       "description": "AppleScript application without a base URL",
       "data": {
         "transport": "native-applescript", "protocol": "custom", "serialization": "json",
-        "application": "Mail"
+        "application": "System Settings"
       },
       "valid": true
     },
@@ -79,8 +93,51 @@
       "valid": true
     },
     {
+      "description": "REJECT: native-applescript target with stdio launch settings",
+      "data": {
+        "transport": "native-applescript", "protocol": "custom", "serialization": "json",
+        "stdio": { "command": "local-tools" }
+      },
+      "valid": false
+    },
+    {
       "description": "REJECT: AppleScript application must be a string",
       "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": 42 },
+      "valid": false
+    },
+    {
+      "description": "REJECT: empty application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: whitespace-only application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "   " },
+      "valid": false
+    },
+    {
+      "description": "REJECT: double quote in application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "Mail\" to quit" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: backslash in application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "Mail\\" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: newline in application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "Mail\nend tell" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: NUL in application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "Mail\u0000" },
+      "valid": false
+    },
+    {
+      "description": "REJECT: DEL in application name",
+      "data": { "transport": "native-applescript", "protocol": "custom", "serialization": "json", "application": "Mail\u007f" },
       "valid": false
     },
     {

@@ -310,7 +310,7 @@ The optional `target.stdio` object applies only to the `stdio` transport. When p
 |-------|------|---------|
 | `command` | Nonblank string | Executable to launch |
 | `args` | Array of strings | Arguments in launch order |
-| `cwd` | String | Working directory for the child |
+| `cwd` | Nonblank string | Working directory for the child |
 | `env_passthrough` | Array of variable names | Variables to copy from the adapter under their original names |
 | `env` | Map of variable names to strings | Child variables set to literal values or exact `${env:VAR}` references |
 
@@ -329,17 +329,21 @@ target:
       API_TOKEN: "${env:TOOLS_TOKEN}"
 ```
 
-The child process MUST NOT inherit the adapter's full environment. The runtime MUST construct the child environment using only the explicit `env_passthrough` and `env` allowlist. If both fields are absent, the runtime passes no environment variables.
+The runtime MUST execute `target.stdio.command` directly with `target.stdio.args` as an argument vector (empty if omitted). It MUST NOT invoke a shell (`shell: false`).
+
+Before launch, the runtime MUST validate any supplied `target.stdio.cwd` against host policy. It MUST check for path traversal, resolve symbolic links, and reject the launch if it cannot verify that the resulting directory is allowed.
+
+The child process MUST NOT inherit the adapter's full environment. The runtime MUST start with an empty child environment, copy only the variables named in `env_passthrough`, then apply `env`. If a name appears in both fields, the value in `env` MUST take precedence.
 
 Variable names in both fields and in references MUST match `^[A-Za-z_][A-Za-z0-9_]*$`. The sequence `${` is reserved for references. Each reference MUST occupy the entire value, so `Bearer ${env:TOKEN}` is invalid.
 
-The runtime resolves references from the adapter's environment at launch. In the example, the child receives `LANG`, `MODE`, and `API_TOKEN`. The adapter reads `TOOLS_TOKEN` to set `API_TOKEN`.
+The runtime MUST resolve each `${env:VAR}` reference from the adapter's host environment before launch. If any referenced variable is unset, the runtime MUST reject the launch without starting the child, even if `env_passthrough` supplies the same child variable. In the example, the adapter reads `TOOLS_TOKEN` to set `API_TOKEN`.
 
 The runtime MUST NOT return child `stderr` in tool results, including error results.
 
 ### 5.7 application
 
-The optional `target.application` string names the macOS application to control. It applies only to the `native-applescript` transport.
+The optional `target.application` string names the macOS application to control. It applies only to the `native-applescript` transport. The name MUST contain at least one non-whitespace character and MUST NOT contain double quotes, backslashes, or ASCII control characters (`U+0000`–`U+001F` and `U+007F`).
 
 ```yaml
 target:
@@ -348,6 +352,10 @@ target:
   serialization: json
   application: Mail
 ```
+
+Before executing AppleScript, the runtime MUST validate the application name against these rules and host policy. It MUST validate operation parameters against their declared types and constraints.
+
+The runtime MUST NOT interpolate untrusted strings directly into AppleScript source, including the name in `tell application "..."`. It MUST pass dynamic values as `osascript` arguments (`argv`) or strictly escape them as AppleScript literals.
 
 ---
 
