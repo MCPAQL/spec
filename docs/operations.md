@@ -641,16 +641,16 @@ Each endpoint has canonical verbs (shown in bold) that SHOULD be used for standa
 
 ### 6.3 Endpoint Routing Enforcement
 
-Adapters MUST validate that operations are invoked via their designated endpoint. An operation assigned to CREATE MUST NOT execute when called via the DELETE endpoint.
+In semantic endpoint mode, adapters MUST compare the receiving endpoint with the operation's assigned endpoint family before dispatch. Use the server's [operation mapping](./versions/v1.0.0-draft.md#62-operation-routing), even when several families share a semantic category.
 
-When an operation is routed to the wrong endpoint, adapters SHOULD return an error:
+When an operation is routed to the wrong endpoint, adapters MUST reject the request and MUST NOT execute the operation. The canonical error code is [`VALIDATION_ENDPOINT_MISMATCH`](./error-codes.md#414-validation_endpoint_mismatch). Adapters SHOULD return the structured error shown below.
 
 ```json
 {
   "success": false,
   "error": {
     "code": "VALIDATION_ENDPOINT_MISMATCH",
-    "message": "Operation 'create_item' must use CREATE endpoint, not DELETE",
+    "message": "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'",
     "details": {
       "operation": "create_item",
       "expected_endpoint": "CREATE",
@@ -734,7 +734,7 @@ When using semantic endpoint mode (separate endpoint families), batch operations
 - All operations assigned to the same endpoint family together in one batch
 - For the CRUDE profile, all CREATE operations together in one batch to the CREATE endpoint, all READ operations together in one batch to the READ endpoint, and so on
 
-Mixing operations across endpoints in a single batch is NOT RECOMMENDED. Implementations MAY reject mixed batches or MAY process them with explicit endpoint routing per operation.
+Adapters MAY reject a mixed batch up front. If they process it, they MUST apply [endpoint validation](#63-endpoint-routing-enforcement) to each operation against the endpoint that received the batch. A mismatched operation fails individually and MUST NOT be rerouted or executed.
 
 ### 7.5 Confirmation-Gated Batch Operations
 
@@ -944,6 +944,7 @@ Adapters MUST categorize errors using structured error codes. The table below sh
 |----------|------------|-----------------|
 | Missing Parameter | `VALIDATION_MISSING_PARAM` | "Missing required parameter 'name'" |
 | Invalid Type | `VALIDATION_INVALID_TYPE` | "Parameter 'price' expected 'number', got 'string'" |
+| Endpoint Mismatch | `VALIDATION_ENDPOINT_MISMATCH` | "Operation 'create_item' requires endpoint 'CREATE' but arrived on 'DELETE'" |
 | Resource Not Found | `NOT_FOUND_RESOURCE` | "Item 'item_999' not found" |
 | Unknown Operation | `NOT_FOUND_OPERATION` | "Unknown operation: 'create_widget'" |
 | Removed Operation | `NOT_FOUND_OPERATION_REMOVED` | "Operation 'list_issues' was removed. Use introspect to refresh the operation list." |
@@ -986,6 +987,7 @@ Adapters MUST use standardized error codes for programmatic handling. Common cod
 |------|-------------|
 | `VALIDATION_MISSING_PARAM` | Required parameter not provided |
 | `VALIDATION_INVALID_TYPE` | Parameter type mismatch |
+| [`VALIDATION_ENDPOINT_MISMATCH`](./error-codes.md#414-validation_endpoint_mismatch) | Operation sent to the wrong endpoint family |
 | `NOT_FOUND_OPERATION` | Operation name not recognized |
 | [`NOT_FOUND_OPERATION_REMOVED`](./error-codes.md#413-not_found_operation_removed) | Previously available operation has left the caller's catalog |
 | `NOT_FOUND_RESOURCE` | Resource not found |

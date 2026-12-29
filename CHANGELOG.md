@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Registered `VALIDATION_ENDPOINT_MISMATCH` and added a Level 1 Endpoint Binding check for wrong-endpoint calls. Servers must reject them without execution or side effects (#263, #264)
 - Handling for upstream `notifications/tools/list_changed`, including atomic catalog refreshes, in-flight calls, and `NOT_FOUND_OPERATION_REMOVED` (#283)
   - Added optional `operation_set_version` metadata for introspection, prompt-cache guidance for fixed endpoints, and cache keys for generated adapters
 - Gatekeeper guidance for local high-privilege MCP servers, including effect-based permissions, shell bypass prevention, and isolation (#277)

@@ -62,7 +62,7 @@
 
 <!-- Replace with actual references -->
 - Related GitHub Issue: #NNN
-- Related ADR: [ADR-NNN](../docs/adr/ADR-NNN.md)
+- Related ADR: [ADR-NNN](../docs/adr/index.md)
 - External Reference: https://example.com
 
 ---

@@ -61,5 +61,5 @@ Internal implementation code MAY use any naming convention appropriate to the im
 
 ## References
 
-- [Protocol Specification: Request Format](../protocol/requests.md)
+- [Protocol Specification: Request Format](../versions/v1.0.0-draft.md#4-request-format)
 - ADR-002: GraphQL-Style Input Objects for Updates

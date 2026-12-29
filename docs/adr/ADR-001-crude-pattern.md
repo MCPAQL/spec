@@ -51,5 +51,5 @@ The EXECUTE endpoint is designated for operations that:
 
 ## References
 
-- [Protocol Specification: Endpoints](../protocol/endpoints.md)
+- [Protocol Specification: Endpoints](../versions/v1.0.0-draft.md#6-endpoint-families)
 - ADR-004: Schema-Driven Operations

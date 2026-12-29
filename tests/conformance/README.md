@@ -13,6 +13,7 @@ pieces needed to evaluate conformance claims:
 - `introspect` list/detail responses
 - accepted parameter sets for each documented operation
 - representative success and failure responses
+- wrong-endpoint responses, handler calls, and side effects
 - round-trip and update-preservation examples
 - optional Level 2 evidence such as batch responses, constraint metadata, and
   semantic-discoverability cases
@@ -26,12 +27,18 @@ Fixtures live in `tests/conformance/evidence/` and are plain JSON files. Each
 fixture declares:
 
 - implementation metadata
-- expected level and exit code
+- expected level, exit code, and optional `expected_categories` mapping from category name to result
 - introspection evidence
 - parameter-handling evidence
 - error-quality evidence
 - round-trip evidence
 - optional Level 2 feature, constraint, and semantic-evaluation evidence
+
+## Endpoint Binding
+
+For [Endpoint Binding](../../docs/conformance-testing.md#36-endpoint-binding-tests-must-pass), record at least one `endpoint_binding_tests` case in semantic mode. Use a known `operation` with valid parameters and record the `actual_endpoint` that received the call. The runner takes the expected family from the operations list.
+
+Capture the `response` and two independent counts for that call. Set `handler_calls` from handler instrumentation and `side_effects` from observed changes such as writes, queued jobs, or upstream requests. Both counts must be zero. Only `endpoint_modes: ["single"]` skips this test.
 
 ## Running
 
@@ -64,5 +71,4 @@ node scripts/run-conformance-tests.mjs report conformance-report.json --format m
   selection, constraints, and semantic checks
 - `reference-semantic-warn.json` - demonstrates the Tier 1 fail / Tier 2 pass
   warning path from issue `#56`
-- `reference-failure.json` - demonstrates a genuine MUST-level conformance
-  failure
+- `reference-failure.json` - includes a handler invocation despite a correct mismatch error

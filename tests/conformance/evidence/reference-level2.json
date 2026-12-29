@@ -245,6 +245,26 @@
       }
     ]
   },
+  "endpoint_binding_tests": [
+    {
+      "operation": "update_widget",
+      "actual_endpoint": "read",
+      "handler_calls": 0,
+      "side_effects": 0,
+      "response": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'update_widget' requires endpoint 'update' but arrived on 'read'",
+          "details": {
+            "operation": "update_widget",
+            "expected_endpoint": "update",
+            "actual_endpoint": "read"
+          }
+        }
+      }
+    }
+  ],
   "error_tests": [
     {
       "name": "unknown-page-size",

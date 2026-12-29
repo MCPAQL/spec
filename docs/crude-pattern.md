@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Last Updated:** 2026-04-15
+**Last Updated:** 2026-12-29
 
 > **Document Status:** This document is **informative**. For normative requirements, see [MCP-AQL Specification v1.0.0](./versions/v1.0.0-draft.md).
 
@@ -54,6 +54,9 @@ Adapters MAY instead expose alternate semantic endpoint families when that bette
 ---
 
 ## 2. Endpoint Definitions
+
+> [!WARNING]
+> **Do NOT dispatch by operation name alone.** The endpoint the call arrived on MUST be validated against the operation's category before execution. For example, a call to `delete_user` on `mcp_aql_read` MUST fail before the delete handler runs. See [Operation Routing](#5-operation-routing).
 
 ### 2.1 CREATE Endpoint
 
@@ -268,22 +271,26 @@ MCP_AQL_ENDPOINT_MODE=crude|single
 
 ### 5.1 Routing Rules
 
-Each operation MUST be routed to exactly one endpoint. Implementations MUST reject operations sent to incorrect endpoints in CRUDE mode.
+In the CRUDE profile, each operation belongs to exactly one endpoint. Implementations MUST reject operations sent to the wrong endpoint and MUST NOT execute them.
 
 ### 5.2 Route Validation
 
-When an operation is received:
+1. Look up the requested `operation` in the server's registry.
+2. Compare its assigned endpoint with the MCP tool that received the call.
+3. On a mismatch, stop before dispatch. The adapter SHOULD return [`VALIDATION_ENDPOINT_MISMATCH`](./error-codes.md#414-validation_endpoint_mismatch).
 
-1. Extract the `operation` field from the request
-2. Look up the correct endpoint for that operation
-3. If in CRUDE mode, verify the operation was sent to the correct endpoint
-4. If endpoint mismatch, return an error with the correct endpoint
-
-**Error Response for Route Mismatch:**
 ```json
 {
   "success": false,
-  "error": "Operation 'create_user' must be called via mcp_aql_create, not mcp_aql_read"
+  "error": {
+    "code": "VALIDATION_ENDPOINT_MISMATCH",
+    "message": "Operation 'delete_user' requires endpoint 'DELETE' but arrived on 'READ'",
+    "details": {
+      "operation": "delete_user",
+      "expected_endpoint": "DELETE",
+      "actual_endpoint": "READ"
+    }
+  }
 }
 ```
 
@@ -399,7 +406,7 @@ Implementations exposing the CRUDE profile MUST:
 
 1. Implement all five CRUDE endpoints, or offer a single unified endpoint that preserves the same CRUDE semantic classification internally
 2. Route operations to their correct endpoints according to classification
-3. Return errors for operations sent to incorrect endpoints in CRUDE mode
+3. Reject operations sent to incorrect endpoints without executing them
 4. Apply permission flags accurately for each endpoint
 5. Implement the `introspect` operation as a READ-category operation
 

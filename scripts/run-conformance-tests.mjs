@@ -454,6 +454,75 @@ function evaluateRoundTrip(fixture) {
   };
 }
 
+function evaluateEndpointBinding(fixture, validators) {
+  const category = (result, detail) => ({
+    name: "Endpoint Binding",
+    required: true,
+    result,
+    tests: [{ name: "Wrong-endpoint calls fail closed", result, detail }],
+  });
+
+  const modes = fixture.endpoint_modes ?? [];
+  if (modes.length === 1 && modes[0] === "single") {
+    return category("SKIP", "Only the unified endpoint is exposed.");
+  }
+  const cases = fixture.endpoint_binding_tests;
+  if (!Array.isArray(cases) || cases.length === 0) {
+    return category("FAIL", "Missing wrong-endpoint evidence.");
+  }
+
+  const operations = fixture.introspection?.operations_list?.data?.operations;
+  if (!Array.isArray(operations)) {
+    return category("FAIL", "Missing operation-to-endpoint assignments.");
+  }
+  const bindings = new Map(operations.map((op) => [op?.name, op?.endpoint]));
+  // CRUDE exposes all five families even if the sample catalog uses only a subset.
+  const crude = modes.includes("crude");
+  const families = new Set(
+    crude ? ["create", "read", "update", "delete", "execute"] : bindings.values()
+  );
+  const family = (value) => (crude && typeof value === "string" ? value.toLowerCase() : value);
+
+  const failures = [];
+  for (const testCase of cases) {
+    const { operation, actual_endpoint: actual, response } = testCase ?? {};
+    const expected = bindings.get(operation);
+    const label = `${operation} via ${actual}`;
+    if (
+      !expected || !actual ||
+      family(actual) === family(expected) ||
+      !families.has(family(actual))
+    ) {
+      failures.push(`${label} must target a different exposed family for a known operation.`);
+      continue;
+    }
+    if (testCase.handler_calls !== 0 || testCase.side_effects !== 0) {
+      failures.push(`${label} must show zero handler calls and zero side effects.`);
+    }
+    if (
+      !validators.validateOperationResult(response) ||
+      response.success !== false ||
+      response.error.code !== "VALIDATION_ENDPOINT_MISMATCH"
+    ) {
+      failures.push(`${label} did not return a VALIDATION_ENDPOINT_MISMATCH failure.`);
+      continue;
+    }
+    const details = response.error.details;
+    if (
+      details &&
+      (details.operation !== operation ||
+        details.expected_endpoint !== expected ||
+        details.actual_endpoint !== actual)
+    ) {
+      failures.push(`${label} reported incorrect endpoint details.`);
+    }
+  }
+
+  return failures.length
+    ? category("FAIL", failures.join(" | "))
+    : category("PASS", "All mismatches were rejected without execution or side effects.");
+}
+
 function evaluateConstraintDocumentation(fixture) {
   const tests = [];
   const failures = [];
@@ -669,6 +738,7 @@ function evaluateFixture(fixture, requestedLevel, tier) {
     evaluateParameterHandling(fixture),
     evaluateErrorQuality(fixture, validators),
     evaluateRoundTrip(fixture),
+    evaluateEndpointBinding(fixture, validators),
   ];
 
   if (requestedLevel >= 2) {
@@ -803,17 +873,11 @@ function runTestCommand(fixturePath, options) {
     process.exit(3);
   }
   const fixture = loadJson(resolve(fixturePath));
-  const report = evaluateFixture(fixture, options.level, options.tier);
+  let report = evaluateFixture(fixture, options.level, options.tier);
 
   if (options.category) {
-    report.categories = report.categories.filter((category) => category.name === options.category);
-    const mustFailures = report.categories
-      .filter((category) => category.required)
-      .some((category) => category.result === "FAIL");
-    const shouldWarnings = report.categories
-      .filter((category) => !category.required)
-      .some((category) => category.result === "WARN" || category.result === "FAIL");
-    report.exitCode = mustFailures ? 1 : shouldWarnings ? 2 : 0;
+    const categories = report.categories.filter((category) => category.name === options.category);
+    report = summarize(categories, options.level, fixture);
   }
 
   const rendered = renderReport(report, options.format);
@@ -840,12 +904,18 @@ function runVerifyFixtures(options) {
     const requestedLevel = fixture.expected_level ?? 1;
     const report = evaluateFixture(fixture, requestedLevel, options.tier);
     const expectedExitCode = fixture.expected_exit_code ?? 0;
-    const matches = report.exitCode === expectedExitCode;
+    const mismatches = Object.entries(fixture.expected_categories ?? {}).filter(
+      ([name, expected]) => report.categories.find((category) => category.name === name)?.result !== expected
+    );
+    const matches = report.exitCode === expectedExitCode && mismatches.length === 0;
     lines.push(
       `${matches ? "PASS" : "FAIL"} ${file} -> expected ${expectedExitCode}, got ${report.exitCode}`
     );
     if (!matches) {
       failed = true;
+      for (const [name, expected] of mismatches) {
+        lines.push(`Expected ${name} to report ${expected}.`);
+      }
       lines.push(renderText(report));
       lines.push("");
     }

@@ -36,7 +36,7 @@ A security layer (called "Gatekeeper" in this specification) provides centralize
 
 ### 1.2 Status
 
-The Gatekeeper is an **optional** feature. Adapters MAY implement it based on their security requirements.
+The Gatekeeper is an **optional** feature. All adapters exposing semantic endpoints MUST enforce [endpoint binding](../versions/v1.0.0-draft.md#62-operation-routing), even without a Gatekeeper.
 
 ### 1.3 Core Principle
 
@@ -62,7 +62,7 @@ The Gatekeeper can operate as a standalone security layer for individual operati
 ┌────────────────────────────────────────────────────────┐
 │  Layer 1: Route Validation                             │
 │  - Operation exists?                                   │
-│  - Correct endpoint (CRUDE mode)?                      │
+│  - Correct semantic endpoint family?                   │
 └────────────────────────┬───────────────────────────────┘
                          ▼
 ┌────────────────────────────────────────────────────────┐
@@ -92,16 +92,10 @@ Validates operation routing before any processing.
 
 **Checks:**
 - Operation name is recognized
-- Operation is sent to correct endpoint (CRUDE mode)
+- Operation is sent to its assigned family in semantic endpoint mode
 - Required parameters are present
 
-**Failure Response:**
-```javascript
-{
-  success: false,
-  error: "Operation 'create_user' must be called via mcp_aql_create, not mcp_aql_read"
-}
-```
+For example, the server MUST reject `create_user` on `mcp_aql_read` without executing it. It SHOULD return [`VALIDATION_ENDPOINT_MISMATCH`](../error-codes.md#414-validation_endpoint_mismatch).
 
 ### 2.3 Layer 2: Safety Tier
 

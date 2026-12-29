@@ -115,6 +115,21 @@
     ],
     "optional_defaults": []
   },
+  "endpoint_binding_tests": [
+    {
+      "operation": "search_widgets",
+      "actual_endpoint": "create",
+      "handler_calls": 0,
+      "side_effects": 0,
+      "response": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ENDPOINT_MISMATCH",
+          "message": "Operation 'search_widgets' requires endpoint 'read' but arrived on 'create'"
+        }
+      }
+    }
+  ],
   "error_tests": [
     {
       "name": "unknown-field-set",
